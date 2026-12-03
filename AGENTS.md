@@ -6,7 +6,7 @@ Every AI agent working in this repo reads this file first, whatever model or too
 
 **MVP Feedback**: a Chrome side panel extension (Manifest V3) with an IB comment bank for student feedback, MYP rubrics and DP rubrics. Tabs: Comments, Rubrics, Setup. Source is `extension/`; the download is `downloads/mvp-feedback.zip`. Not on the Chrome Web Store: teachers load it unpacked. Site: https://mvpoirier.github.io/mvp-feedback/ (GitHub Pages from `main`).
 
-The sister app [Espanso Helper](https://github.com/mvpoirier/espanso-helper) (https://mvpoirier.github.io/espanso-helper/) is where comments are written and organised. Its **Get MVP Feedback for Chrome** button fetches `downloads/mvp-feedback.zip` from this site and adds the teacher's bank as `seed-bank.json` in the browser. `extension/feedback-core.js` and `extension/task-rubrics.js` are shared with the web app, which keeps its own copies at its repo root: when you change one, tell Mike the web app's copy needs the same change. Keep the zip's path and its `MVP Feedback/` folder name, which the web app relies on.
+The sister app [Espanso Helper](https://github.com/mvpoirier/espanso-helper) (https://mvpoirier.github.io/espanso-helper/) is where comments are written and organised. Its **Get MVP Feedback for Chrome** button fetches `downloads/mvp-feedback.zip` from this site and adds the teacher's bank as `seed-bank.json` in the browser. `extension/feedback-core.js` and `extension/task-rubrics.js` are shared with the web app, which keeps its own copies at its repo root: when you change one, tell Mike the web app's copy needs the same change. Keep the zip's path and its `MVP Feedback/` folder name, which the web app relies on. The web app also reads https://mvpoirier.github.io/mvp-feedback/extension/mvp_espanso.yaml, so keep that path.
 
 **Owner:** Mike Poirier (teacher). He decides what goes in. Keep replies short and in plain language. Where things stand: `docs/handoff.md`.
 
@@ -20,7 +20,7 @@ The sister app [Espanso Helper](https://github.com/mvpoirier/espanso-helper) (ht
 - **Original content only.**
 - **Never paste, print, commit or ask for passwords, tokens, keys or access codes.** (The manifest `key` is a public key that fixes the extension ID; never change or remove it.)
 - **Privacy:** comments never leave the browser. No tracking, analytics or uploads.
-- **Never commit anyone's real comment bank** (`extension/seed-bank.json` is git-ignored).
+- **Never commit anyone's real comment bank** (`extension/seed-bank.json` is git-ignored). The one exception, by Mike's choice (3 Dec 2026): his own bank, `extension/mvp_espanso.yaml`, ships built in. The Espanso Helper web app loads it from this site too.
 - Any credit to Mike Poirier links to https://mvpoirier.github.io/.
 - Keep `README.md` up to date with user-visible changes.
 

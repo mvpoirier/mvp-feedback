@@ -15,6 +15,10 @@ Every change to `extension/`: bump `version` in `extension/manifest.json`, add a
 
 If you change `feedback-core.js` or `task-rubrics.js`, the Espanso Helper web app's copies need the same change (in that repo, after Mike's go).
 
+## Updating Mike's Bank
+
+Mike sends a new `mvp_espanso.yaml` (exported from Espanso Helper) or says where it is. Replace `extension/mvp_espanso.yaml` with it (nothing else), bump the version, add "- Comment bank updated: …" to `CHANGELOG.md`, rebuild the zip and merge after his "go". Both MVP Feedback and the Espanso Helper web app then offer it as a newer bank (Merge, Replace All or Ignore).
+
 ## Lessons Learned
 
 - Cloud sessions can't reach `github.io` or change repo settings. Ask Mike to check the live page.

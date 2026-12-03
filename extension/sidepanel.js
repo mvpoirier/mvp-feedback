@@ -24,6 +24,7 @@ let seenVersion = null;   // the version whose What's New was last opened
 let changes = [];         // CHANGELOG.md entries: {version, date, notes}
 const VERSION = chrome.runtime.getManifest().version;
 const RELEASES = "https://github.com/mvpoirier/mvp-feedback/releases";
+const BUILT_IN = "mvp_espanso.yaml";
 let tab = "comments";
 let q = "";
 const picks = new Map();  // rubric toggles: "group\0criterion\0strand" -> comment id
@@ -670,8 +671,8 @@ function renderSetup(){
   const box = $("#setup"); box.replaceChildren();
   const card2 = (title, ...kids) => h("div", {class: "scard"}, h("h4", null, title), ...kids);
   if (newSeed()){
-    box.append(h("div", {class: "scard notice"}, h("h4", null, "📬 A Bank Came With This Download"),
-      h("p", null, `${plural(seed.comments.length, "comment")} from the Espanso Helper web app, ${new Date(seed.createdAt).toLocaleString()}. Your own comments in MVP Feedback are untouched until you choose.`),
+    box.append(h("div", {class: "scard notice"}, h("h4", null, seed.builtIn ? "📬 A Newer Comment Bank Came With This Version" : "📬 A Bank Came With This Download"),
+      h("p", null, `${plural(seed.comments.length, "comment")} from ${seed.from}${seed.createdAt ? ", " + new Date(seed.createdAt).toLocaleString() : ""}. Your own comments in MVP Feedback are untouched until you choose.`),
       h("p", null, h("button", {class: "btn primary", onclick: () => useSeed("merge")}, "Merge (Keep Mine)"), " ",
         h("button", {class: "btn", onclick: () => confirmReplace(seed, "this download", () => useSeed("replace"))}, "Replace All"), " ",
         h("button", {class: "btn ghost", onclick: dismissSeed}, "Ignore"))));
@@ -894,20 +895,35 @@ function confirmReplace(incoming, what, go){
 }
 
 /* ---------- the bank inside the download ---------- */
+// seed-bank.json: the bank the Espanso Helper web app adds to the zip in the browser (comes first).
+// mvp_espanso.yaml: Mike Poirier's comment bank, built in. Swap that one file to ship a newer bank.
 async function loadSeed(){
   try {
     const r = await fetch(chrome.runtime.getURL("seed-bank.json"));
+    if (r.ok){
+      const d = await r.json();
+      if (d && Array.isArray(d.comments) && d.comments.length)
+        return Object.assign({}, d, {id: String(d.id || d.createdAt || "seed"), from: "the Espanso Helper web app"});
+    }
+  } catch(e){}
+  return loadBuiltIn();
+}
+async function loadBuiltIn(){
+  try {
+    const r = await fetch(chrome.runtime.getURL(BUILT_IN));
     if (!r.ok) return null;
-    const d = await r.json();
-    return d && Array.isArray(d.comments) && d.comments.length ? Object.assign({id: String(d.createdAt || "seed")}, d, {id: String(d.id || d.createdAt || "seed")}) : null;
+    const text = await r.text();
+    const b = parseEspanso(text, BUILT_IN);
+    return Object.assign(b, {id: "built-in-" + hashText(text), from: "the built-in comment bank", builtIn: true});
   } catch(e){ return null; }
 }
+function hashText(t){ let x = 0x811c9dc5; for (let i = 0; i < t.length; i++){ x ^= t.charCodeAt(i); x = Math.imul(x, 0x01000193); } return (x >>> 0).toString(36); }
 async function useSeed(how){
   if (!seed) return;
   seedId = seed.id;
   await chrome.storage.local.set({seedId});
   if (how === "merge" && bank && bank.comments.length) await mergeIn(seed);
-  else await replaceWith(seed, "the Espanso Helper web app");
+  else await replaceWith(seed, seed.from);
 }
 async function dismissSeed(){ seedId = seed.id; await chrome.storage.local.set({seedId}); render(); }
 
@@ -1087,9 +1103,9 @@ setInterval(() => { if (tab === "setup" && !document.querySelector("#dlg[open]")
   seed = await loadSeed();
   changes = await loadChanges();
   // first run: start with the bank that came inside the download
-  if (!bank && seed){
+  if ((!bank || !bank.comments.length && !bank.programmes.length) && seed){
     seedId = seed.id;
-    bank = normalise(Object.assign({}, seed, {source: "download", name: "the Espanso Helper web app"}));
+    bank = normalise(Object.assign({}, seed, {source: "download", name: seed.from}));
     await chrome.storage.local.set({bank, seedId});
   }
   await autoGrids();

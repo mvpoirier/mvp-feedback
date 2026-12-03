@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "MVP Feedback",
   "short_name": "MVP Feedback",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Mike Poirier's IB Comment Bank in Chrome's side panel: student feedback, MYP and DP rubrics. Click to insert at the cursor.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAk6DOnvr9mbk4g0ezL6aeRPfAeLOzY+w1WRCvT4KvKlh4kLbEz8oOqc0EySH4umYhoZcxvxUD7IBg17dp6arg3Y9QKJqKI8IWTqOud9i4MdgK+KGbxgVQ8BFS2m6ptfWAJT5xQfw2As1zUS1jAN2Xa/OE51IZiLiq0ZCpiKHlOZrBLbwFI27+77ALfG9ASlrlxns4wUe/y4VfoNAU31aCXi7qB6wcH5EaL+rnP07GwXct57cD2+nmMa8AycnGQ/z1AJDrEuSBoX3CfDJIQXMyH+JN57f2En4hq1XQKfqNLZnRXWPDKrRu5MSTW5orTxX1uOk+t4h2CHAhsBQzJtLMKwIDAQAB",
   "minimum_chrome_version": "116",
