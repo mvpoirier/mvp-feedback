@@ -12,6 +12,7 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
 - Mike's comment bank now comes built in: 222 comments, with the MYP Sciences grid (MYP 3 and MYP 5), DP IA and the Y9 U2 Lab Design task rubric. A new or empty MVP Feedback opens with them ready.
 - When a later version brings a newer bank, Setup offers Merge (Keep Mine), Replace All or Ignore, so your stars and edits are never wiped without asking.
 - A bank added by the Espanso Helper web app's download still comes first.
+- Updates to the built-in bank are always merged in, so comments and task rubrics already shipped are never lost.
 
 ## 1.0.3 (2026-12-03)
 

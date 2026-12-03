@@ -17,7 +17,7 @@ If you change `feedback-core.js` or `task-rubrics.js`, the Espanso Helper web ap
 
 ## Updating Mike's Bank
 
-Mike sends a new `mvp_espanso.yaml` (exported from Espanso Helper) or says where it is. Replace `extension/mvp_espanso.yaml` with it (nothing else), bump the version, add "- Comment bank updated: …" to `CHANGELOG.md`, rebuild the zip and merge after his "go". Both MVP Feedback and the Espanso Helper web app then offer it as a newer bank (Merge, Replace All or Ignore).
+Mike sends a new `mvp_espanso.yaml` (exported from Espanso Helper) or says where it is. **Always merge, never replace** (Mike's rule, 3 Dec 2026, so task rubrics already shipped are never lost): run `node tools/merge-bank.js path/to/new.yaml`, which keeps every comment and group already in `extension/mvp_espanso.yaml` and adds what's new. Tell Mike about any shortcuts it reports as reworded (both versions are kept). Then bump the version, add "- Comment bank updated: …" to `CHANGELOG.md`, rebuild the zip and merge after his "go". Both MVP Feedback and the Espanso Helper web app then offer it as a newer bank (Merge, Replace All or Ignore).
 
 ## Lessons Learned
 
