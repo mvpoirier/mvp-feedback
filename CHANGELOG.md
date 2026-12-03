@@ -1,0 +1,31 @@
+# Changelog
+
+What changed in each version of MVP Feedback. The newest version is at the top.
+Each version also has a [GitHub Release](https://github.com/mvpoirier/mvp-feedback/releases) with its zip.
+
+<!-- To release: bump "version" in extension/manifest.json, add a "## X.Y.Z (YYYY-MM-DD)" section here
+     with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
+     The Setup tab's What's New shows the "- " lines of the installed version. -->
+
+## 1.0.3 (2026-12-03)
+
+- What's New in Setup shows what changed in the version you have, with a link to every version.
+- After an update, the Setup tab shows a dot until you open it.
+
+## 1.0.2 (2026-12-03)
+
+- MVPraise is now called MVP Feedback and has its own home: github.com/mvpoirier/mvp-feedback.
+- Same extension ID, so your comments, order and stars carry over from MVPraise.
+- The Espanso Helper web app's Get MVP Feedback for Chrome button downloads it from the new site.
+
+## 1.0.1 (2026-12-03)
+
+- Rubrics: a Clear button beside Copy and Insert turns off every toggle at once.
+
+## 1.0.0 (2026-12-03)
+
+- First version, as MVPraise: Mike Poirier's IB Comment Bank in Chrome's side panel.
+- Comments: Favourites pinned on top, folding groups and criteria, drag to reorder, add, edit and delete comments and groups, click to Insert.
+- Rubrics: tap a level for each strand to turn its comment on, then Copy or Insert. MYP Sciences with MYP 3 and MYP 5, the DP IA grid from codes such as D1M, and task rubrics such as Y9 U2 Lab Design.
+- Setup: backup and Espanso export, import with Merge or Replace All, rubric grid editor, settings and sites.
+- The Espanso Helper web app's download puts your bank inside, built in your browser and never uploaded.

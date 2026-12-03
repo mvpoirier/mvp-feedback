@@ -20,6 +20,10 @@ let extraSites = [];
 let years = {};           // group name -> chosen year
 let seed = null;          // the bank that came inside this download, if any
 let seedId = null;        // the download bank already used or dismissed
+let seenVersion = null;   // the version whose What's New was last opened
+let changes = [];         // CHANGELOG.md entries: {version, date, notes}
+const VERSION = chrome.runtime.getManifest().version;
+const RELEASES = "https://github.com/mvpoirier/mvp-feedback/releases";
 let tab = "comments";
 let q = "";
 const picks = new Map();  // rubric toggles: "group\0criterion\0strand" -> comment id
@@ -161,7 +165,8 @@ function showTab(t){
 function render(){
   const n = rubricPicks().length;
   $("#rubricCount").hidden = !n; $("#rubricCount").textContent = n;
-  $("#setupDot").hidden = !newSeed();
+  if (tab === "setup" && seenVersion !== VERSION){ seenVersion = VERSION; chrome.storage.local.set({seenVersion}); }
+  $("#setupDot").hidden = !newSeed() && seenVersion === VERSION;
   if (tab === "comments") renderList();
   else if (tab === "rubrics") renderRubrics();
   else renderSetup();
@@ -702,9 +707,35 @@ function renderSetup(){
         h("button", {class: "btn ghost small", onclick: () => removeSite(p)}, "Remove")))),
     h("div", {class: "row"}, siteInput, h("button", {class: "btn small", onclick: () => allowSite(siteInput.value)}, "Allow Site")),
     h("p", {class: "hint"}, "On other sites, Insert copies the comment instead, so you can paste it with ⌘V. Press ⌘⇧E to open or close MVP Feedback, and ⌘K to search.")));
-  box.append(h("p", {class: "credit"}, `MVP Feedback ${chrome.runtime.getManifest().version} · Made by `,
+  const now = changes.find(c => c.version === VERSION);
+  box.append(card2(`✨ What's New in ${VERSION}`,
+    now ? h("ul", {class: "news"}, now.notes.map(n => h("li", null, n))) : h("p", {class: "muted"}, "Notes for this version are on GitHub."),
+    h("p", null, h("a", {href: RELEASES, target: "_blank", rel: "noopener"}, "See All Versions"),
+      now && now.date ? h("span", {class: "muted"}, ` · released ${now.date}`) : null)));
+  box.append(h("p", {class: "credit"}, `MVP Feedback ${VERSION} · Made by `,
     h("a", {href: "https://mvpoirier.github.io/", target: "_blank", rel: "noopener"}, "Mike Poirier"), h("br"),
     h("span", {class: "muted"}, "Your comments stay in Chrome on this Mac. Nothing is uploaded.")));
+}
+
+/* ---------- what's new ---------- */
+// CHANGELOG.md is copied into the download by tools/zip-extension.sh. Entries look like
+// "## 1.0.3 (2026-12-03)" followed by "- note" lines. Loading extension/ straight from the repo has no copy: then only the link shows.
+async function loadChanges(){
+  try {
+    const r = await fetch(chrome.runtime.getURL("CHANGELOG.md"));
+    if (!r.ok) return [];
+    return parseChanges(await r.text());
+  } catch (e){ return []; }
+}
+function parseChanges(md){
+  const out = [];
+  for (const line of md.split(/\r?\n/)){
+    const head = line.match(/^##\s+(\d+(?:\.\d+)+)\s*(?:\((\d{4}-\d{2}-\d{2})\))?/);
+    if (head){ out.push({version: head[1], date: head[2] || "", notes: []}); continue; }
+    const item = line.match(/^[-*]\s+(.*)/);
+    if (item && out.length) out[out.length - 1].notes.push(item[1].replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"));
+  }
+  return out;
 }
 
 /* ---------- export ---------- */
@@ -1012,10 +1043,13 @@ async function autoGrids(){
 
 /* ---------- start ---------- */
 async function loadState(){
-  const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId"]);
+  const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId", "seenVersion"]);
   bank = s.bank ? normalise(s.bank) : null;
   prefs = Object.assign({}, PREFS0, s.prefs || {});
   collapsed = s.collapsed || {}; extraSites = s.extraSites || []; years = s.years || {}; seedId = s.seedId || null;
+  seenVersion = s.seenVersion || null;
+  // a fresh install has nothing new to point at; an update from an older version shows the Setup dot
+  if (!seenVersion && !s.bank){ seenVersion = VERSION; await chrome.storage.local.set({seenVersion}); }
   // stars from the old Espanso Helper panel (0.x) move onto the comments once
   if (bank && Array.isArray(s.favs) && s.favs.length){
     const old = new Set(s.favs);
@@ -1051,6 +1085,7 @@ setInterval(() => { if (tab === "setup" && !document.querySelector("#dlg[open]")
 (async () => {
   await loadState();
   seed = await loadSeed();
+  changes = await loadChanges();
   // first run: start with the bank that came inside the download
   if (!bank && seed){
     seedId = seed.id;

@@ -11,7 +11,7 @@
 
 ## Releasing
 
-Every change to `extension/`: bump `version` in `extension/manifest.json`, run `sh tools/zip-extension.sh`, and commit the new `downloads/mvp-feedback.zip` with the change. Merge to `main` after Mike's "go"; Pages republishes within a few minutes.
+Every change to `extension/`: bump `version` in `extension/manifest.json`, add a `## X.Y.Z (YYYY-MM-DD)` section with plain-language `- ` lines at the top of `CHANGELOG.md` (Mike sees them in Setup → What's New), run `sh tools/zip-extension.sh`, and commit the new `downloads/mvp-feedback.zip` with the change. `sh tools/check-release.sh` checks the zip and changelog match. Merge to `main` after Mike's "go"; Pages republishes within a few minutes, and the Release workflow tags `vX.Y.Z` and publishes a GitHub Release with the zip.
 
 If you change `feedback-core.js` or `task-rubrics.js`, the Espanso Helper web app's copies need the same change (in that repo, after Mike's go).
 

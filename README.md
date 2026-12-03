@@ -18,6 +18,12 @@
 - `extension/task-rubrics.js`: built-in task rubrics (Y9 U2 Lab Design, MYP 3 Criterion B). The Espanso Helper web app has its own copy; keep the two the same.
 - `downloads/mvp-feedback.zip`: MVP Feedback zipped with no comments in it. The web app's download button fetches it and adds the teacher's bank in the browser. Rebuild it with `sh tools/zip-extension.sh` whenever `extension/` changes.
 
+## Versions
+
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md) and on the [Releases](https://github.com/mvpoirier/mvp-feedback/releases) page, where each version's zip is kept. In MVP Feedback, **Setup → What's New** shows the notes for the version you have, and the Setup tab shows a dot after an update.
+
+To release a new version: bump `version` in `extension/manifest.json`, add its section at the top of `CHANGELOG.md`, run `sh tools/zip-extension.sh`, and merge to `main`. GitHub then tags it (for example `v1.0.3`) and publishes the release with the zip attached. `tools/check-release.sh` (run on every pull request) makes sure the zip and changelog match the version.
+
 ## History
 
 MVP Feedback started as the Chrome side panel inside [Espanso Helper](https://github.com/mvpoirier/espanso-helper) (PRs #11 to #22 there), was called MVPraise in versions 1.0 and 1.0.1, and moved to this repo as version 1.0.2 on 3 December 2026. Versions 1.0.2 and later keep the same extension ID, so comments, order and stars carry over.
