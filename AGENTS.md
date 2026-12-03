@@ -1,0 +1,33 @@
+# AGENTS.md: Shared Rules for Every AI Agent
+
+Every AI agent working in this repo reads this file first, whatever model or tool it is.
+
+## The Project
+
+**MVP Feedback**: a Chrome side panel extension (Manifest V3) with an IB comment bank for student feedback, MYP rubrics and DP rubrics. Tabs: Comments, Rubrics, Setup. Source is `extension/`; the download is `downloads/mvp-feedback.zip`. Not on the Chrome Web Store: teachers load it unpacked. Site: https://mvpoirier.github.io/mvp-feedback/ (GitHub Pages from `main`).
+
+The sister app [Espanso Helper](https://github.com/mvpoirier/espanso-helper) (https://mvpoirier.github.io/espanso-helper/) is where comments are written and organised. Its **Get MVP Feedback for Chrome** button fetches `downloads/mvp-feedback.zip` from this site and adds the teacher's bank as `seed-bank.json` in the browser. `extension/feedback-core.js` and `extension/task-rubrics.js` are shared with the web app, which keeps its own copies at its repo root: when you change one, tell Mike the web app's copy needs the same change. Keep the zip's path and its `MVP Feedback/` folder name, which the web app relies on.
+
+**Owner:** Mike Poirier (teacher). He decides what goes in. Keep replies short and in plain language. Where things stand: `docs/handoff.md`.
+
+## Mike's Hard Rules
+
+- **Ask first, then wait for "go".** Before changing code, content, config, the repo or anything published: summarise the plan, ask for any last feedback, and start only after Mike says "start" or "go". Reading, research and review notes need no "go".
+- **Ask questions as multiple-choice pop-ups** where your tool has them (recommended option first).
+- **Agree the checks** before building (none, quick or full), suggesting one.
+- **Mike's feedback comes first.** Feedback from anyone else is checked and proposed to Mike, never built unasked.
+- **Title Case** for headings and buttons.
+- **Original content only.**
+- **Never paste, print, commit or ask for passwords, tokens, keys or access codes.** (The manifest `key` is a public key that fixes the extension ID; never change or remove it.)
+- **Privacy:** comments never leave the browser. No tracking, analytics or uploads.
+- **Never commit anyone's real comment bank** (`extension/seed-bank.json` is git-ignored).
+- Any credit to Mike Poirier links to https://mvpoirier.github.io/.
+- Keep `README.md` up to date with user-visible changes.
+
+## Checks
+
+No build step and no test suite. Load `extension/` in Chrome (`chrome://extensions`, Developer mode, Load unpacked), then try Comments, Rubrics and Setup, including import, export and Insert in a Google Doc comment. Check the side panel's console for errors.
+
+## Branches
+
+Pushing to `main` updates the site and the download, so only the builder merges to `main`, after Mike's "go".

@@ -1,0 +1,1063 @@
+"use strict";
+/* MVP Feedback: Mike Poirier's IB Comment Bank in Chrome's side panel.
+ * Comments, rubric toggles and setup. Everything is kept in chrome.storage.local on this Mac. Nothing is uploaded. */
+
+const META_PREFIX = "# comment-bank-meta: ";
+const DEFAULT_SITES = [
+  {name: "Google Docs", pattern: "https://docs.google.com/*", note: "comments and other boxes; the page itself copies"},
+  {name: "ManageBac", pattern: "https://*.managebac.com/*"},
+  {name: "ManageBac (China)", pattern: "https://*.managebac.cn/*"},
+  {name: "Toddle", pattern: "https://*.toddleapp.com/*"}
+];
+const FAV = "\u0001fav";
+const PREFS0 = {addSpace: false, clearAfterInsert: true, critHeadings: true, gridInComments: false};
+const LEVEL_ICON = {D: "🔴", R: "🟡", M: "🟢"};   // DP IA levels from codes such as D1M
+
+let bank = null;          // {programmes, comments, favOrder, updatedAt, source, name}
+let prefs = Object.assign({}, PREFS0);
+let collapsed = {};       // group name -> true/false (missing = folded, except Favourites)
+let extraSites = [];
+let years = {};           // group name -> chosen year
+let seed = null;          // the bank that came inside this download, if any
+let seedId = null;        // the download bank already used or dismissed
+let tab = "comments";
+let q = "";
+const picks = new Map();  // rubric toggles: "group\0criterion\0strand" -> comment id
+const rub = {prog: null, crit: null};
+
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 10);
+function h(tag, attrs, ...kids){
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)){
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) el.append(k);
+  return el;
+}
+
+/* ---------- text helpers ---------- */
+const norm = s => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const textKey = s => norm(s).replace(/\s+/g, " ").trim();
+const words = () => norm(q).split(/\s+/).filter(Boolean);
+function favKey(c){   // the 0.x panel's favourite key, used once to carry old stars over
+  let h1 = 5381; for (let i = 0; i < c.replace.length; i++) h1 = ((h1 * 33) ^ c.replace.charCodeAt(i)) >>> 0;
+  return ((c.triggers || [])[0] || "") + "#" + h1.toString(36);
+}
+function matchesSearch(c){
+  const w = words(); if (!w.length) return true;
+  const hay = norm([c.replace, c.label, c.tags.join(" "), c.programme, c.criterion].join(" \u0001 "));
+  return w.every(x => hay.includes(x));
+}
+function highlighted(text){
+  const w = words().filter(x => x.length > 1);
+  if (!w.length) return [text];
+  const n = norm(text), marks = new Array(text.length).fill(false);
+  if (n.length !== text.length) return [text];
+  for (const x of w){ let i = n.indexOf(x); while (i >= 0){ for (let j = i; j < i + x.length; j++) marks[j] = true; i = n.indexOf(x, i + x.length); } }
+  const out = []; let i = 0;
+  while (i < text.length){
+    let j = i; while (j < text.length && marks[j] === marks[i]) j++;
+    out.push(marks[i] ? h("mark", null, text.slice(i, j)) : text.slice(i, j)); i = j;
+  }
+  return out;
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function ago(t){
+  if (!t) return "";
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const hr = Math.round(m / 60); if (hr < 24) return `${hr} h ago`;
+  return new Date(t).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"});
+}
+const today = () => new Date().toISOString().slice(0, 10);
+
+/* ---------- the bank ---------- */
+function cleanProgramme(p){
+  const out = {name: String(p.name || "").trim(), criteria: (p.criteria || []).map(String).filter(Boolean)};
+  if (Array.isArray(p.levels) && p.levels.length) out.levels = p.levels.map(String);
+  if (Array.isArray(p.years) && p.years.length) out.years = p.years.map(String);
+  if (p.task && typeof p.task === "object") out.task = {base: String(p.task.base || ""), year: String(p.task.year || ""), id: p.task.id ? String(p.task.id) : undefined};
+  if (p.strands && typeof p.strands === "object"){
+    out.strands = {};
+    for (const [k, v] of Object.entries(p.strands)) if (Array.isArray(v)) out.strands[k] = v.map(String);
+  }
+  return out;
+}
+function cleanComment(c){
+  const o = {
+    id: c.id ? String(c.id) : uid(),
+    triggers: Array.isArray(c.triggers) ? c.triggers.map(String).filter(Boolean) : [],
+    replace: String(c.replace || ""), label: String(c.label || ""),
+    programme: String(c.programme || ""), criterion: String(c.criterion || ""), heading: String(c.heading || ""),
+    tags: Array.isArray(c.tags) ? c.tags.map(String) : []
+  };
+  if (c.strand) o.strand = String(c.strand);
+  if (c.level) o.level = String(c.level);
+  if (c.year) o.year = String(c.year);
+  if (c.fav) o.fav = true;
+  if (c.extra && typeof c.extra === "object" && Object.keys(c.extra).length) o.extra = JSON.parse(JSON.stringify(c.extra));
+  return o;
+}
+// Every comment belongs to a real group, so it can be dragged, folded and exported.
+function normalise(b){
+  const out = {
+    programmes: (b.programmes || []).map(cleanProgramme).filter(p => p.name),
+    comments: (b.comments || []).map(cleanComment).filter(c => c.replace.trim()),
+    favOrder: Array.isArray(b.favOrder) ? b.favOrder.map(String) : [],
+    updatedAt: b.updatedAt || Date.now(), source: b.source || "", name: b.name || ""
+  };
+  const seen = new Set();
+  out.programmes = out.programmes.filter(p => !seen.has(p.name) && seen.add(p.name));
+  const ids = new Set();
+  for (const c of out.comments){
+    if (ids.has(c.id)) c.id = uid();
+    ids.add(c.id);
+    if (!out.programmes.some(p => p.name === c.programme)){
+      const name = c.programme || c.heading || "Other";
+      if (!out.programmes.some(p => p.name === name)) out.programmes.push({name, criteria: []});
+      c.programme = name;
+    }
+    const p = out.programmes.find(x => x.name === c.programme);
+    if (c.criterion && !p.criteria.includes(c.criterion)) p.criteria.push(c.criterion);
+  }
+  const favIds = out.comments.filter(c => c.fav).map(c => c.id);
+  out.favOrder = out.favOrder.filter(id => favIds.includes(id));
+  for (const id of favIds) if (!out.favOrder.includes(id)) out.favOrder.push(id);
+  return out;
+}
+async function save(){
+  bank.updatedAt = Date.now();
+  await chrome.storage.local.set({bank});
+}
+const progByName = name => bank && bank.programmes.find(p => p.name === name);
+const byId = id => bank && bank.comments.find(c => c.id === id);
+const yearFor = p => FB.pickYear(p, p && years[p.name]);
+function favList(){ return bank.favOrder.map(byId).filter(Boolean); }
+
+/* ---------- undo for deletes and big changes ---------- */
+let undoSnap = null;
+function remember(){ undoSnap = JSON.stringify(bank); }
+async function undoLast(){
+  if (!undoSnap) return;
+  bank = JSON.parse(undoSnap); undoSnap = null;
+  await save(); render(); toast("Undone.");
+}
+
+/* ---------- tabs ---------- */
+function showTab(t){
+  tab = t;
+  for (const [id, name] of [["#tabComments", "comments"], ["#tabRubrics", "rubrics"], ["#tabSetup", "setup"]]){
+    $(id).classList.toggle("on", t === name); $(id).setAttribute("aria-selected", String(t === name));
+  }
+  $("#pComments").hidden = t !== "comments"; $("#pRubrics").hidden = t !== "rubrics"; $("#pSetup").hidden = t !== "setup";
+  render();
+  if (t === "comments") $("#q").focus();
+}
+function render(){
+  const n = rubricPicks().length;
+  $("#rubricCount").hidden = !n; $("#rubricCount").textContent = n;
+  $("#setupDot").hidden = !newSeed();
+  if (tab === "comments") renderList();
+  else if (tab === "rubrics") renderRubrics();
+  else renderSetup();
+}
+
+/* ================================================================== *
+ *  COMMENTS
+ * ================================================================== */
+function isOpen(key){ return key === FAV ? !collapsed[FAV] : collapsed[key] === false; }
+async function toggleGroup(key){
+  collapsed = Object.assign({}, collapsed, {[key]: isOpen(key)});
+  await chrome.storage.local.set({collapsed}); renderList();
+}
+
+function renderList(){
+  const list = $("#list"); list.replaceChildren();
+  if (!bank || !bank.comments.length && !bank.programmes.length){
+    list.append(h("div", {class: "empty"},
+      h("p", null, "No comments yet."),
+      h("p", null, "Click ", h("b", null, "+ Add"), " to write one, or bring in your bank under ", h("b", null, "Setup → Import"), "."),
+      seed ? h("p", null, h("button", {class: "btn primary", onclick: () => useSeed("replace")}, "Load the Bank From This Download")) : null));
+    return;
+  }
+  const searching = words().length > 0;
+  const favs = favList().filter(matchesSearch);
+  if (bank.favOrder.length && (!searching || favs.length)) list.append(groupBox({key: FAV, title: "★ Favourites", items: favs, searching}));
+  let any = favs.length > 0;
+  for (const p of bank.programmes){
+    if (p.task && !prefs.gridInComments) continue;   // task rubrics live in the Rubrics tab
+    const yr = yearFor(p);
+    const items = bank.comments.filter(c => c.programme === p.name && FB.yearOK(c, yr) && shownInComments(c, p) && matchesSearch(c));
+    if (searching && !items.length) continue;
+    any = any || items.length > 0;
+    list.append(groupBox({key: p.name, title: p.name, p, items, searching}));
+  }
+  if (searching && !any) list.append(h("div", {class: "empty"}, h("p", null, "No comments match your search.")));
+}
+
+// Rubric grid comments (a strand and a level) live in the Rubrics tab, unless Setup says to show them here too.
+function shownInComments(c, p){ return prefs.gridInComments || !FB.isGridComment(c, p); }
+function groupBox({key, title, p, items, searching}){
+  const fav = key === FAV, open = searching || isOpen(key);
+  const total = fav ? bank.favOrder.length : bank.comments.filter(c => c.programme === key && FB.yearOK(c, yearFor(p)) && shownInComments(c, p)).length;
+  const head = h("div", {class: "gh" + (fav ? " fav" : ""), "data-group": key},
+    fav ? null : h("span", {class: "grip", title: "Drag to move this group", "aria-hidden": "true"}, "⋮⋮"),
+    h("button", {class: "caret", "aria-expanded": String(open), onclick: () => toggleGroup(key)}, open ? "▾" : "▸",
+      h("span", {class: "gt"}, title), h("span", {class: "n"}, `(${total})`)),
+    p && FB.years(p).length && open ? yearSwitch(p) : null,
+    fav ? h("span", {class: "pin muted"}, "pinned") :
+      h("button", {class: "icon", title: "Rename, edit or delete this group", "aria-label": "Group options", onclick: e => groupMenu(e, p)}, "⋯"));
+  const box = h("div", {class: "gbox"}, head);
+  if (!fav) dragGroup(head, key);
+  dropOnHeader(head, key, "");
+  if (!open) return box;
+  if (fav){
+    for (const c of items) box.append(card(c, true));
+    return box;
+  }
+  if (!items.length && !searching){
+    const z = h("div", {class: "dropzone muted"}, "Empty. Drag a comment here, or use + Add.");
+    dropOnHeader(z, key, ""); box.append(z); return box;
+  }
+  // criterion sections: no criterion first, then the group's criteria in order
+  const crits = ["", ...p.criteria];
+  const showHeads = prefs.critHeadings && items.some(c => c.criterion);
+  for (const cr of crits){
+    const these = items.filter(c => c.criterion === cr);
+    if (!these.length) continue;
+    const ck = key + "\u0000" + cr, folded = showHeads && cr && !searching && collapsed[ck] === true;
+    if (showHeads && cr){
+      const sh = h("button", {class: "sub", "aria-expanded": String(!folded), title: folded ? "Show this criterion" : "Fold this criterion away",
+        onclick: async () => { collapsed = Object.assign({}, collapsed, {[ck]: !folded}); await chrome.storage.local.set({collapsed}); renderList(); }},
+        h("span", {class: "sc"}, folded ? "▸" : "▾"), cr, h("span", {class: "n"}, ` (${these.length})`));
+      dropOnHeader(sh, key, cr); box.append(sh);
+    }
+    if (!folded) for (const c of these) box.append(card(c, false));
+  }
+  return box;
+}
+
+function card(c, inFav){
+  const el = h("div", {class: "card", tabindex: "0", role: "button", title: "Click to insert at your cursor", "data-id": c.id},
+    searchingNow() ? null : h("span", {class: "grip", title: "Drag to move", "aria-hidden": "true"}, "⋮⋮"),
+    h("button", {class: "star" + (c.fav ? " on" : ""), title: c.fav ? "Remove from favourites" : "Add to favourites",
+      "aria-label": c.fav ? "Remove from favourites" : "Add to favourites", "aria-pressed": String(!!c.fav),
+      onclick: e => { e.stopPropagation(); toggleFav(c.id); }}, c.fav ? "★" : "☆"),
+    h("div", {class: "text"}, ...highlighted(c.replace),
+      inFav || searchingNow() ? h("span", {class: "from muted"}, c.programme + (c.criterion ? " · " + c.criterion : "")) : null),
+    h("div", {class: "acts"},
+      h("button", {class: "icon", title: "Edit", "aria-label": "Edit comment", onclick: e => { e.stopPropagation(); openEdit(c); }}, "✎"),
+      h("button", {class: "icon", title: "Copy", "aria-label": "Copy comment", onclick: e => { e.stopPropagation(); copy(c.replace, "Copied."); }}, "⧉")));
+  el.addEventListener("click", () => insert(c.replace));
+  el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === el){ e.preventDefault(); insert(c.replace); } });
+  if (!searchingNow()) dragCard(el, c, inFav);
+  return el;
+}
+const searchingNow = () => words().length > 0;
+
+async function toggleFav(id){
+  const c = byId(id); if (!c) return;
+  c.fav = !c.fav;
+  bank.favOrder = bank.favOrder.filter(x => x !== id);
+  if (c.fav) bank.favOrder.push(id);
+  await save(); render();
+}
+
+/* ---------- drag and drop ---------- */
+let drag = null;   // {type: "comment", id, fromFav} or {type: "group", name}
+function clearMarks(){ for (const el of document.querySelectorAll(".drop-before,.drop-after,.drop-in")) el.classList.remove("drop-before", "drop-after", "drop-in"); }
+function armGrip(el, start){
+  const grip = el.querySelector(":scope > .grip");
+  if (!grip) return;
+  grip.addEventListener("mousedown", () => { el.draggable = true; });
+  el.addEventListener("mouseup", () => { el.draggable = false; });
+  el.addEventListener("dragstart", e => { if (!el.draggable) return; start(); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "mvp-feedback"); el.classList.add("dragging"); });
+  el.addEventListener("dragend", () => { el.draggable = false; drag = null; el.classList.remove("dragging"); clearMarks(); });
+}
+function dragCard(el, c, inFav){
+  armGrip(el, () => { drag = {type: "comment", id: c.id, fromFav: inFav}; });
+  el.addEventListener("dragover", e => {
+    if (!drag || drag.type !== "comment" || drag.id === c.id) return;
+    if (drag.fromFav && !inFav) return;
+    e.preventDefault(); clearMarks();
+    const r = el.getBoundingClientRect();
+    el.classList.add(e.clientY < r.top + r.height / 2 ? "drop-before" : "drop-after");
+  });
+  el.addEventListener("dragleave", () => el.classList.remove("drop-before", "drop-after"));
+  el.addEventListener("drop", async e => {
+    if (!drag || drag.type !== "comment") return;
+    e.preventDefault();
+    const after = el.classList.contains("drop-after"), d = drag; clearMarks();
+    if (d.id === c.id) return;
+    if (inFav) await placeFav(d.id, c.id, after);
+    else await moveComment(d.id, c.programme, c.criterion, c.id, after);
+  });
+}
+function dragGroup(head, name){
+  armGrip(head, () => { drag = {type: "group", name}; });
+}
+function dropOnHeader(el, key, crit){
+  el.addEventListener("dragover", e => {
+    if (!drag) return;
+    if (drag.type === "group"){
+      if (key === FAV || drag.name === key || !el.classList.contains("gh")) return;
+      e.preventDefault(); clearMarks();
+      const r = el.getBoundingClientRect();
+      el.classList.add(e.clientY < r.top + r.height / 2 ? "drop-before" : "drop-after");
+      return;
+    }
+    if (drag.fromFav && key !== FAV) return;
+    e.preventDefault(); clearMarks(); el.classList.add("drop-in");
+  });
+  el.addEventListener("dragleave", () => el.classList.remove("drop-before", "drop-after", "drop-in"));
+  el.addEventListener("drop", async e => {
+    if (!drag) return;
+    e.preventDefault();
+    const d = drag, after = el.classList.contains("drop-after"); clearMarks();
+    if (d.type === "group"){ if (key !== FAV) await moveGroup(d.name, key, after); return; }
+    if (key === FAV) await placeFav(d.id, null, true);
+    else await moveComment(d.id, key, crit, null, true);
+  });
+}
+// Put a comment before or after another one (or at the end of a group and criterion).
+async function moveComment(id, prog, crit, targetId, after){
+  const c = byId(id); if (!c) return;
+  const p = progByName(prog);
+  const keepGrid = c.programme === prog && c.criterion === crit;
+  bank.comments.splice(bank.comments.indexOf(c), 1);
+  c.programme = prog; c.criterion = crit && p.criteria.includes(crit) ? crit : "";
+  if (!keepGrid){ delete c.strand; delete c.level; if (!FB.years(p).length) delete c.year; }
+  const at = targetId ? bank.comments.findIndex(x => x.id === targetId) + (after ? 1 : 0) : endOf(prog, c.criterion);
+  bank.comments.splice(at, 0, c);
+  if (!keepGrid && collapsed[prog] !== false) collapsed = Object.assign({}, collapsed, {[prog]: false});
+  await chrome.storage.local.set({collapsed});
+  await save(); render();
+}
+// Where a comment goes when it's added to the end of a group and criterion.
+function endOf(prog, crit){
+  let last = -1;
+  bank.comments.forEach((x, i) => { if (x.programme === prog && x.criterion === crit) last = i; });
+  if (last < 0) bank.comments.forEach((x, i) => { if (x.programme === prog) last = i; });
+  return last < 0 ? bank.comments.length : last + 1;
+}
+async function placeFav(id, targetId, after){
+  const c = byId(id); if (!c) return;
+  c.fav = true;
+  const order = bank.favOrder.filter(x => x !== id);
+  const at = targetId ? order.indexOf(targetId) + (after ? 1 : 0) : order.length;
+  order.splice(at < 0 ? order.length : at, 0, id);
+  bank.favOrder = order;
+  await save(); render();
+}
+async function moveGroup(name, targetName, after){
+  const ps = bank.programmes, p = progByName(name); if (!p || name === targetName) return;
+  ps.splice(ps.indexOf(p), 1);
+  const at = ps.findIndex(x => x.name === targetName) + (after ? 1 : 0);
+  ps.splice(at, 0, p);
+  await save(); render();
+}
+
+/* ---------- year switch (for example MYP 3 / MYP 5) ---------- */
+async function setYear(p, y){
+  years = Object.assign({}, years, {[p.name]: y});
+  for (const [k, id] of picks){ const c = byId(id); if (c && c.programme === p.name && !FB.yearOK(c, y)) picks.delete(k); }
+  await chrome.storage.local.set({years});
+  render();
+}
+function yearSwitch(p){
+  const ys = FB.years(p); if (!ys.length) return null;
+  const cur = yearFor(p);
+  return h("div", {class: "yr", role: "group", "aria-label": p.name + " year"},
+    ys.map(y => h("button", {class: y === cur ? "on" : "", "aria-pressed": String(y === cur), onclick: e => { e.stopPropagation(); setYear(p, y); }}, y)));
+}
+
+/* ---------- dialogs ---------- */
+function openDialog(title, body, buttons, onSubmit){
+  const form = $("#dlgForm");
+  form.replaceChildren(h("h3", null, title), ...body,
+    h("div", {class: "dlg-foot"}, buttons));
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const which = e.submitter ? e.submitter.value : "ok";
+    if (which === "cancel"){ $("#dlg").close(); return; }
+    const keep = await onSubmit(which);
+    if (keep !== true) $("#dlg").close();
+  };
+  $("#dlg").showModal();
+  const first = form.querySelector("textarea, input:not([type=checkbox]), select");
+  if (first) first.focus();
+}
+const btn = (label, value, cls) => h("button", {class: "btn" + (cls ? " " + cls : ""), value, type: value === "cancel" ? "button" : "submit",
+  onclick: value === "cancel" ? () => $("#dlg").close() : null}, label);
+const field = (label, input, hint) => h("label", {class: "f"}, h("span", null, label), input, hint ? h("span", {class: "hint"}, hint) : null);
+const opt = (value, label, sel) => h("option", {value, selected: sel}, label);
+
+function openEdit(c, presetProg, preset){
+  const isNew = !c;
+  const cur = c || Object.assign({replace: "", programme: presetProg || (bank && bank.programmes[0] ? bank.programmes[0].name : ""), criterion: ""}, preset || {});
+  if (!bank || !bank.programmes.length){ toast("Make a group first: + Add → New Group.", null, true); return; }
+  const text = h("textarea", {rows: "4", required: true, placeholder: "Type the feedback exactly as you want it to appear"}, cur.replace);
+  const prog = h("select", null, bank.programmes.map(p => opt(p.name, p.name, p.name === cur.programme)));
+  const crit = h("select"), strand = h("select"), level = h("select"), year = h("select");
+  const gridRow = h("div", {class: "two"}, field("Strand (optional)", strand), field("Level (optional)", level));
+  const yearRow = field("Year", year, "“Both” shows it in every year.");
+  const note = h("p", {class: "hint"}, "With a strand and level it also appears in the Rubrics grid.");
+  const fill = () => {
+    const p = progByName(prog.value);
+    crit.replaceChildren(opt("", "(none)"), ...p.criteria.map(x => opt(x, x, x === (crit.value || cur.criterion))));
+    const ss = FB.strands(p, crit.value), ls = FB.levels(p);
+    gridRow.hidden = note.hidden = !(ss.length && ls.length);
+    strand.replaceChildren(opt("", "(none)"), ...ss.map(s => opt(s, FB.rowLabel(crit.value, s), s === cur.strand)));
+    level.replaceChildren(opt("", "(none)"), ...ls.map(l => opt(l, l, l === cur.level)));
+    const ys = FB.years(p);
+    yearRow.hidden = !ys.length;
+    const wantYear = isNew ? yearFor(p) : (cur.year || "");
+    year.replaceChildren(opt("", "Both"), ...ys.map(y => opt(y, y, y === wantYear)));
+  };
+  crit.value = cur.criterion;
+  fill(); crit.value = progByName(prog.value).criteria.includes(cur.criterion) ? cur.criterion : ""; fill();
+  prog.addEventListener("change", () => { crit.value = ""; fill(); });
+  crit.addEventListener("change", fill);
+  const buttons = [isNew ? null : h("button", {class: "btn danger", type: "submit", value: "delete"}, "Delete"),
+    h("span", {class: "grow"}), btn("Cancel", "cancel"), btn(isNew ? "Add Comment" : "Save", "ok", "primary")];
+  openDialog(isNew ? "New Comment" : "Edit Comment",
+    [field("Comment", text), h("div", {class: "two"}, field("Group", prog), field("Criterion", crit)), gridRow, note, yearRow],
+    buttons, async which => {
+      if (which === "delete"){ await deleteComment(c.id); return; }
+      const t = text.value.replace(/\s+$/, "");
+      if (!t.trim()){ toast("Type the comment first.", null, true); return true; }
+      const target = c || {id: uid(), triggers: [], label: "", heading: "", tags: []};
+      const moved = isNew || target.programme !== prog.value || target.criterion !== crit.value;
+      target.replace = t;
+      if (strand.value && level.value && !gridRow.hidden){ target.strand = strand.value; target.level = level.value; } else { delete target.strand; delete target.level; }
+      if (year.value && !yearRow.hidden) target.year = year.value; else delete target.year;
+      if (moved){
+        if (!isNew) bank.comments.splice(bank.comments.indexOf(target), 1);
+        target.programme = prog.value; target.criterion = crit.value;
+        bank.comments.splice(endOf(prog.value, crit.value), 0, target);
+        if (collapsed[prog.value] !== false){ collapsed = Object.assign({}, collapsed, {[prog.value]: false}); await chrome.storage.local.set({collapsed}); }
+      }
+      await save(); render();
+      const p2 = progByName(target.programme);
+      const where = shownInComments(target, p2) ? "" : " It's in the Rubrics tab (rubric grid comments stay out of Comments; see Setup).";
+      toast((isNew ? "Comment added." : "Saved.") + where);
+    });
+}
+async function deleteComment(id){
+  const c = byId(id); if (!c) return;
+  remember();
+  bank.comments = bank.comments.filter(x => x.id !== id);
+  bank.favOrder = bank.favOrder.filter(x => x !== id);
+  for (const [k, v] of picks) if (v === id) picks.delete(k);
+  await save(); render();
+  toast("Comment deleted.", {label: "Undo", run: undoLast});
+}
+
+function openGroup(p){
+  const isNew = !p;
+  const name = h("input", {type: "text", required: true, value: p ? p.name : "", placeholder: "For example: Year 9 Lab Skills"});
+  const crits = h("textarea", {rows: "4", placeholder: "One per line, for example:\nA: Knowing and understanding\nB: Inquiring and designing"}, p ? p.criteria.join("\n") : "");
+  openDialog(isNew ? "New Group" : "Edit Group",
+    [field("Group name", name), field("Criteria (optional)", crits, "Comments can sit under a criterion inside the group.")],
+    [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn(isNew ? "Add Group" : "Save", "ok", "primary")],
+    async () => {
+      const n = name.value.trim();
+      if (!n){ toast("Give the group a name.", null, true); return true; }
+      if (bank.programmes.some(x => x.name === n && x !== p)){ toast("There's already a group with that name.", null, true); return true; }
+      const list = [...new Set(crits.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean))];
+      if (isNew){
+        bank.programmes.push({name: n, criteria: list});
+        collapsed = Object.assign({}, collapsed, {[n]: false});
+        await chrome.storage.local.set({collapsed});
+        await save(); render(); toast("Group added."); return;
+      }
+      remember();
+      const old = p.name, oldCrits = p.criteria;
+      // a criterion changed in place (same line, same count) is a rename
+      const renamed = {};
+      if (list.length === oldCrits.length) oldCrits.forEach((x, i) => { if (x !== list[i] && !list.includes(x)) renamed[x] = list[i]; });
+      for (const c of bank.comments) if (c.programme === old){
+        c.programme = n;
+        if (renamed[c.criterion]) c.criterion = renamed[c.criterion];
+        else if (c.criterion && !list.includes(c.criterion)){ c.criterion = ""; delete c.strand; delete c.level; }
+      }
+      if (p.strands){
+        const s = {};
+        for (const [k, v] of Object.entries(p.strands)){ const k2 = renamed[k] || k; if (list.includes(k2)) s[k2] = v; }
+        p.strands = s;
+      }
+      p.name = n; p.criteria = list;
+      if (old !== n){
+        if (old in collapsed){ collapsed = Object.assign({}, collapsed, {[n]: collapsed[old]}); delete collapsed[old]; }
+        if (old in years){ years = Object.assign({}, years, {[n]: years[old]}); delete years[old]; }
+        await chrome.storage.local.set({collapsed, years});
+      }
+      await save(); render(); toast("Group saved.");
+    });
+}
+function groupMenu(e, p){
+  e.stopPropagation();
+  closeMenus();
+  const n = bank.comments.filter(c => c.programme === p.name).length;
+  const m = h("div", {class: "menu pop"},
+    h("button", {onclick: () => { closeMenus(); openEdit(null, p.name); }}, "New Comment Here"),
+    h("button", {onclick: () => { closeMenus(); openGroup(p); }}, "Rename or Edit Criteria"),
+    h("button", {onclick: () => { closeMenus(); openGrid(p); }}, FB.hasGrid(p) ? "Edit Rubric Grid" : "Add a Rubric Grid"),
+    h("button", {class: "danger", onclick: () => { closeMenus(); deleteGroup(p, n); }}, "Delete Group"));
+  e.currentTarget.closest(".gh").append(m);
+}
+function closeMenus(){ for (const m of document.querySelectorAll(".menu.pop")) m.remove(); $("#addMenu").hidden = true; $("#addBtn").setAttribute("aria-expanded", "false"); }
+document.addEventListener("click", e => { if (!e.target.closest(".menu, #addBtn, .gh .icon")) closeMenus(); });
+function deleteGroup(p, n){
+  openDialog("Delete Group?", [h("p", null, n ? `This deletes “${p.name}” and its ${plural(n, "comment")}. You can undo straight afterwards.` : `This deletes the empty group “${p.name}”.`)],
+    [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Delete Group", "ok", "danger")],
+    async () => {
+      remember();
+      const gone = new Set(bank.comments.filter(c => c.programme === p.name).map(c => c.id));
+      bank.comments = bank.comments.filter(c => !gone.has(c.id));
+      bank.favOrder = bank.favOrder.filter(id => !gone.has(id));
+      bank.programmes = bank.programmes.filter(x => x !== p);
+      for (const [k, v] of picks) if (gone.has(v)) picks.delete(k);
+      await save(); render();
+      toast("Group deleted.", {label: "Undo", run: undoLast});
+    });
+}
+
+/* ---------- inserting and copying ---------- */
+async function copyText(text){
+  try { await navigator.clipboard.writeText(text); return true; } catch(e){
+    const ta = h("textarea", null, text); document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch(e2){} ta.remove(); return ok;
+  }
+}
+async function copy(text, msg, warn, action){
+  const ok = await copyText(text);
+  if (ok) toast(msg, action, warn); else toast("Couldn't copy. Select the text and press ⌘C.", null, true);
+  return ok;
+}
+const FALLBACK = {
+  site: "Copied. Press ⌘V to paste. To insert directly on this site, add it under Setup.",
+  docs: "Copied. In the body of a Google Doc, press ⌘V to paste it. Insert works in Doc comments.",
+  nobox: "Copied. No text box was selected, so click where it should go and press ⌘V.",
+  page: "Copied. This page can't take inserts, so click in the box and press ⌘V.",
+  refused: "Copied. This box doesn't accept inserts, so click in it and press ⌘V."
+};
+let busy = false;
+async function insert(text, okMsg){
+  if (busy) return false; busy = true;
+  try {
+    const t = text + (prefs.addSpace ? " " : "");
+    const res = await ehInsertIntoPage(t);
+    if (res.ok){ toast(okMsg || "Inserted."); return true; }
+    const action = res.reason === "site" ? {label: "Setup", run: () => showTab("setup")} : null;
+    await copy(t, FALLBACK[res.reason] || FALLBACK.refused, true, action);
+    return false;
+  } finally { busy = false; }
+}
+
+let toastTimer;
+function toast(msg, action, warn){
+  const t = $("#toast"); t.replaceChildren(h("span", null, msg));
+  if (action) t.append(h("button", {onclick: () => { t.classList.remove("show"); action.run(); }}, action.label));
+  t.classList.toggle("warn", !!warn); t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), action ? 8000 : warn ? 6000 : 1800);
+}
+
+/* ================================================================== *
+ *  RUBRICS: tap a level on each strand to turn its comment on
+ * ================================================================== */
+const pickKey = (prog, crit, strand) => prog + "\u0000" + crit + "\u0000" + strand;
+function rubricPicks(){
+  if (!bank) return [];
+  const out = [];
+  for (const [k, id] of picks){
+    const c = byId(id);
+    if (!c){ picks.delete(k); continue; }
+    out.push(c);
+  }
+  const order = new Map(bank.comments.map((c, i) => [c, i]));
+  return FB.sort(out, bank.programmes, c => order.get(c));
+}
+function renderRubrics(){
+  const box = $("#rubrics"); box.replaceChildren();
+  const progs = bank ? bank.programmes.filter(FB.hasGrid) : [];
+  if (!progs.length){
+    box.append(h("div", {class: "empty"}, h("p", null, "No rubric grids yet."),
+      h("p", null, "Set one up under ", h("b", null, "Setup → Rubric Grids"), ", then give comments a strand and level when you add or edit them.")));
+    renderTray(); return;
+  }
+  if (!progs.some(p => p.name === rub.prog)) rub.prog = progs[0].name;
+  const p = progByName(rub.prog), year = yearFor(p);
+  const crits = FB.gridCriteria(p);
+  if (!crits.includes(rub.crit)) rub.crit = crits[0];
+  const crit = rub.crit;
+  const mine = bank.comments.filter(c => c.programme === p.name && FB.yearOK(c, year));
+
+  const main = progs.filter(x => !x.task), tasks = progs.filter(x => x.task);
+  const menuBtn = h("button", {class: "icon big", title: "Duplicate, rename or delete this rubric", "aria-label": "Rubric options", onclick: e => rubricMenu(e, p)}, "⋯");
+  box.append(h("div", {class: "r-row"},
+    h("select", {class: "field", "aria-label": "Rubric", onchange: e => { rub.prog = e.target.value; rub.crit = null; render(); }},
+      main.length ? h("optgroup", {label: "Rubrics"}, main.map(x => opt(x.name, x.name, x.name === p.name))) : null,
+      tasks.length ? h("optgroup", {label: "Task Rubrics"}, tasks.map(x => opt(x.name, "📋 " + x.name + (x.task.year ? " · " + x.task.year : ""), x.name === p.name))) : null),
+    p.task ? (p.task.year ? h("span", {class: "r-year"}, p.task.year) : null) : yearSwitch(p), menuBtn));
+  if (p.task) box.append(h("div", {class: "r-task muted"}, "📋 Task rubric" + (p.task.base ? ` from ${p.task.base}` : "") + ". Tap ✎ to change a comment, or + to write one."));
+  box.append(h("div", {class: "r-crits"}, crits.map(cr => {
+    const n = [...picks.keys()].filter(k => k.startsWith(pickKey(p.name, cr, ""))).length;
+    return h("button", {class: "r-crit" + (cr === crit ? " on" : ""), title: cr, onclick: () => { rub.crit = cr; render(); }},
+      FB.critShort(cr), n ? h("i", null, n) : null);
+  })));
+  box.append(h("div", {class: "r-crit-name muted"}, crit));
+  const levels = FB.levels(p);
+  for (const s of FB.strands(p, crit)){
+    const k = pickKey(p.name, crit, s);
+    const pickedId = picks.get(k), picked = pickedId && byId(pickedId);
+    const row = h("div", {class: "r-strand" + (picked ? " has" : "")},
+      h("div", {class: "r-sh"}, h("b", null, FB.rowLabel(crit, s))));
+    const lv = h("div", {class: "r-lv", style: `grid-template-columns:repeat(${levels.length}, 1fr)`});
+    for (const l of levels){
+      const cell = mine.filter(c => c.criterion === crit && c.strand === s && c.level === l);
+      const idx = picked ? cell.indexOf(picked) : -1;
+      lv.append(h("button", {class: "r-l" + (idx >= 0 ? " on" : "") + (cell.length ? "" : " none"),
+        "aria-pressed": String(idx >= 0),
+        title: cell.length ? cell.map(c => c.replace).join("\n\n") : "No comment for this yet. Click to write one.",
+        onclick: () => {
+          if (!cell.length){ openEdit(null, p.name, {criterion: crit, strand: s, level: l}); return; }
+          // on; tap again for the next comment in this cell (if there are several), then off
+          const next = idx + 1 < cell.length ? cell[idx + 1] : null;
+          if (next) picks.set(k, next.id); else picks.delete(k);
+          render();
+        }}, cell.length ? (LEVEL_ICON[l] ? LEVEL_ICON[l] + " " : "") + l + (cell.length > 1 ? ` ·${cell.length}` : "") : "+"));
+    }
+    row.append(lv);
+    if (picked) row.append(h("div", {class: "r-txt"}, h("span", null, picked.replace),
+      h("button", {class: "icon", title: "Edit this comment", "aria-label": "Edit this comment", onclick: () => openEdit(picked)}, "✎")));
+    box.append(row);
+  }
+  renderTray();
+}
+function rubricText(){ return rubricPicks().map(c => c.replace.trim()).join("\n"); }
+function renderTray(){
+  const tray = $("#tray"), chosen = rubricPicks(), n = chosen.length;
+  const labels = chosen.map(c => FB.rowLabel(c.criterion, c.strand));
+  tray.replaceChildren(
+    h("div", {class: "t-top"}, h("span", null, h("b", null, n ? `${plural(n, "comment")} on` : "Nothing on yet"), n ? ` (${labels.join(", ")})` : "")),
+    h("div", {class: "t-btns"},
+      h("button", {class: "btn clear", disabled: !n, title: "Turn off every selected comment", onclick: () => { picks.clear(); render(); toast("Cleared."); }}, "✕ Clear"),
+      h("button", {class: "btn", disabled: !n, onclick: () => copy(rubricText(), "Copied. Press ⌘V to paste.")}, "Copy"),
+      h("button", {class: "btn primary", disabled: !n, onclick: insertRubric}, "Insert")));
+}
+async function insertRubric(){
+  const n = rubricPicks().length; if (!n) return;
+  const ok = await insert(rubricText(), `Inserted ${plural(n, "comment")}.`);
+  if (ok && prefs.clearAfterInsert){ picks.clear(); render(); }
+}
+
+/* ================================================================== *
+ *  SETUP
+ * ================================================================== */
+const newSeed = () => !!(seed && bank && seed.id !== seedId);
+function renderSetup(){
+  const box = $("#setup"); box.replaceChildren();
+  const card2 = (title, ...kids) => h("div", {class: "scard"}, h("h4", null, title), ...kids);
+  if (newSeed()){
+    box.append(h("div", {class: "scard notice"}, h("h4", null, "📬 A Bank Came With This Download"),
+      h("p", null, `${plural(seed.comments.length, "comment")} from the Espanso Helper web app, ${new Date(seed.createdAt).toLocaleString()}. Your own comments in MVP Feedback are untouched until you choose.`),
+      h("p", null, h("button", {class: "btn primary", onclick: () => useSeed("merge")}, "Merge (Keep Mine)"), " ",
+        h("button", {class: "btn", onclick: () => confirmReplace(seed, "this download", () => useSeed("replace"))}, "Replace All"), " ",
+        h("button", {class: "btn ghost", onclick: dismissSeed}, "Ignore"))));
+  }
+  const nC = bank ? bank.comments.length : 0, nG = bank ? bank.programmes.length : 0;
+  box.append(card2("📦 Your Bank",
+    h("p", {class: "muted"}, bank ? `${plural(nC, "comment")} in ${plural(nG, "group")} · last changed ${ago(bank.updatedAt)}` : "No comments yet."),
+    h("p", null, h("button", {class: "btn primary", disabled: !nC, onclick: exportBackup}, "Export Backup (.json)"), " ",
+      h("button", {class: "btn", disabled: !nC, onclick: exportYaml}, "Export for Espanso (.yml)")),
+    h("p", {class: "hint"}, "The backup keeps everything: groups, order, stars and rubric grids. The .yml opens in Espanso and in the Espanso Helper web app. Comments without a shortcut get one like \\mvp1 so Espanso can load them.")));
+  box.append(card2("📥 Import",
+    h("p", {class: "muted"}, "From an MVP Feedback backup, an Espanso .yml, or a file exported by the Espanso Helper web app. You choose Merge or Replace next."),
+    h("p", null, h("button", {class: "btn", onclick: () => $("#file").click()}, "Import File…"))));
+  const grids = bank ? bank.programmes : [];
+  box.append(card2("📝 Rubric Grids",
+    h("p", {class: "muted"}, "A grid gives a group strands (rows) and levels (columns) for the Rubrics tab."),
+    grids.length ? h("ul", {class: "glist"}, grids.map(p => h("li", null,
+      h("span", null, p.name, h("span", {class: "muted"}, FB.hasGrid(p) ? ` · ${FB.gridCriteria(p).length} criteria, levels ${FB.levels(p).join(" ")}` : " · no grid")),
+      h("button", {class: "btn small", onclick: () => openGrid(p)}, FB.hasGrid(p) ? "Edit" : "Add")))) : h("p", {class: "hint"}, "Add a group first.")));
+  const tg = (key, label) => h("label", {class: "tg"}, h("span", null, label),
+    h("input", {type: "checkbox", role: "switch", checked: !!prefs[key], onchange: async e => { prefs = Object.assign({}, prefs, {[key]: e.target.checked}); await chrome.storage.local.set({prefs}); }}));
+  const siteInput = h("input", {class: "field", type: "text", placeholder: "school.example.com", "aria-label": "Web address of a site to allow", spellcheck: "false",
+    onkeydown: e => { if (e.key === "Enter"){ e.preventDefault(); allowSite(siteInput.value); } }});
+  box.append(card2("⚙︎ Settings",
+    tg("addSpace", "Add a space after each inserted comment"),
+    tg("clearAfterInsert", "Clear rubric toggles after Insert"),
+    tg("critHeadings", "Show criterion headings in Comments"),
+    tg("gridInComments", "Also show rubric grid comments in Comments"),
+    h("div", {class: "slabel"}, "Sites Allowed to Insert"),
+    h("ul", {class: "sites"},
+      DEFAULT_SITES.map(s => h("li", null, h("span", null, s.name, s.note ? h("span", {class: "muted"}, ` (${s.note})`) : null), h("span", {class: "muted"}, "Built in"))),
+      extraSites.map(p => h("li", null, h("span", null, p.replace(/^https?:\/\//, "").replace(/\/\*$/, "")),
+        h("button", {class: "btn ghost small", onclick: () => removeSite(p)}, "Remove")))),
+    h("div", {class: "row"}, siteInput, h("button", {class: "btn small", onclick: () => allowSite(siteInput.value)}, "Allow Site")),
+    h("p", {class: "hint"}, "On other sites, Insert copies the comment instead, so you can paste it with ⌘V. Press ⌘⇧E to open or close MVP Feedback, and ⌘K to search.")));
+  box.append(h("p", {class: "credit"}, `MVP Feedback ${chrome.runtime.getManifest().version} · Made by `,
+    h("a", {href: "https://mvpoirier.github.io/", target: "_blank", rel: "noopener"}, "Mike Poirier"), h("br"),
+    h("span", {class: "muted"}, "Your comments stay in Chrome on this Mac. Nothing is uploaded.")));
+}
+
+/* ---------- export ---------- */
+function download(name, text, type){
+  const url = URL.createObjectURL(new Blob([text], {type}));
+  const a = h("a", {href: url, download: name}); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+function exportBackup(){
+  const data = {app: "MVP Feedback", v: 1, exportedAt: new Date().toISOString(),
+    bank: {programmes: bank.programmes, comments: bank.comments, favOrder: bank.favOrder}};
+  download(`MVP Feedback Backup ${today()}.json`, JSON.stringify(data, null, 1), "application/json");
+  toast("Backup saved to your Downloads folder.");
+}
+function metaKey(trigger, text){
+  let h1 = 5381; for (let i = 0; i < text.length; i++) h1 = ((h1 * 33) ^ text.charCodeAt(i)) >>> 0;
+  return trigger + "#" + h1.toString(36);
+}
+const indent = (s, pad) => s.replace(/\n$/, "").split("\n").map(l => l ? pad + l : l).join("\n") + "\n";
+// Same layout as the web app's Export for Espanso, so either one can read the other's file.
+function toEspansoYaml(){
+  const used = new Set(bank.comments.flatMap(c => c.triggers));
+  let n = 1, changed = false;
+  for (const c of bank.comments) if (!c.triggers.length){
+    while (used.has("\\mvp" + n)) n++;
+    c.triggers = ["\\mvp" + n]; used.add("\\mvp" + n); changed = true;
+  }
+  const dumpOpts = {lineWidth: -1, noRefs: true, quotingType: '"'};
+  const items = {};
+  for (const c of bank.comments) items[metaKey(c.triggers[0], c.replace)] = {p: c.programme || undefined, c: c.criterion || undefined,
+    t: c.tags.length ? c.tags : undefined, s: c.strand || undefined, l: c.level || undefined, y: c.year || undefined, f: c.fav ? 1 : undefined};
+  let out = "# Espanso comment bank, exported from MVP Feedback (https://mvpoirier.github.io/).\n";
+  out += "# Lines starting with # are notes and are ignored by Espanso.\n";
+  out += META_PREFIX + JSON.stringify({v: 1, programmes: bank.programmes, items}) + "\n\nmatches:\n";
+  for (const p of bank.programmes) for (const cr of ["", ...p.criteria]){
+    const these = bank.comments.filter(c => c.programme === p.name && c.criterion === cr);
+    if (!these.length) continue;
+    out += `\n  # ==== ${p.name} · ${cr || "(no criterion)"} ====\n`;
+    for (const c of these){
+      const m = {};
+      if (c.triggers.length === 1) m.trigger = c.triggers[0]; else m.triggers = c.triggers;
+      m.replace = c.replace;
+      if (c.label) m.label = c.label;
+      Object.assign(m, c.extra || {});
+      if (c.tags.length) out += `  # tags: ${c.tags.join(", ")}\n`;
+      out += indent(jsyaml.dump([m], dumpOpts), "  ");
+    }
+  }
+  return {out, changed};
+}
+async function exportYaml(){
+  const {out, changed} = toEspansoYaml();
+  if (changed) await save();
+  download(`MVP Feedback Comment Bank ${today()}.yml`, out, "text/yaml");
+  toast("Saved to your Downloads folder.");
+}
+
+/* ---------- import ---------- */
+function parseEspanso(text, fileName){
+  const doc = jsyaml.load(text) || {};
+  if (typeof doc !== "object" || Array.isArray(doc) || !Array.isArray(doc.matches) || !doc.matches.length)
+    throw new Error("This doesn't look like an Espanso comment file (no comments under 'matches:').");
+  let meta = null;
+  for (const line of text.split(/\r?\n/)){
+    if (line.startsWith(META_PREFIX)){ try { meta = JSON.parse(line.slice(META_PREFIX.length)); } catch(e){} break; }
+  }
+  const headings = findHeadings(text);
+  const comments = doc.matches.filter(m => m && typeof m === "object").map((m, i) => {
+    const triggers = Array.isArray(m.triggers) ? m.triggers.map(String) : (m.trigger != null ? [String(m.trigger)] : []);
+    const extra = {};
+    for (const [k, v] of Object.entries(m)) if (!["trigger", "triggers", "replace", "label"].includes(k)) extra[k] = v;
+    const c = {triggers, replace: m.replace != null ? String(m.replace) : "", label: m.label != null ? String(m.label) : "",
+      programme: "", criterion: "", heading: headings[i] || "", tags: [], extra};
+    const mm = meta && meta.items && (meta.items[metaKey(triggers[0] || "", c.replace)] || meta.items[triggers[0] || ""]);
+    if (mm){ c.programme = mm.p || ""; c.criterion = mm.c || ""; c.tags = Array.isArray(mm.t) ? mm.t : [];
+      if (mm.s) c.strand = String(mm.s); if (mm.l) c.level = String(mm.l); if (mm.y) c.year = String(mm.y); if (mm.f) c.fav = true; }
+    return c;
+  });
+  const programmes = meta && Array.isArray(meta.programmes) ? meta.programmes : [];
+  return {programmes, comments, name: fileName};
+}
+// The nearest "# heading" line above each comment, so unsorted files still group nicely.
+function findHeadings(text){
+  const out = []; let last = "", depth = null, inMatches = false;
+  for (const line of text.split(/\r?\n/)){
+    if (line.startsWith(META_PREFIX)) continue;
+    if (/^matches\s*:/.test(line)){ inMatches = true; continue; }
+    if (/^[^\s#-]/.test(line)){ inMatches = false; continue; }
+    if (!inMatches) continue;
+    const cm = line.match(/^\s*#+\s*(.*?)\s*[-=#*]*\s*$/);
+    if (cm){ const t = cm[1].replace(/^[-=*#\s]+|[-=*#\s]+$/g, ""); if (t && !/^tags:/i.test(t)) last = t; continue; }
+    const item = line.match(/^(\s*)-\s+\S/);
+    if (item){ if (depth === null) depth = item[1].length; if (item[1].length === depth) out.push(last); }
+  }
+  return out;
+}
+function parseFile(text, name){
+  if (/\.json$/i.test(name) || /^\s*\{/.test(text)){
+    let d; try { d = JSON.parse(text); } catch(e){ throw new Error("This .json file couldn't be read."); }
+    const b = d && d.bank && Array.isArray(d.bank.comments) ? d.bank : d;
+    if (!b || !Array.isArray(b.comments)) throw new Error("This .json file isn't an MVP Feedback backup.");
+    return {programmes: b.programmes || [], comments: b.comments, favOrder: b.favOrder || [], name};
+  }
+  return parseEspanso(text, name);
+}
+async function importFile(file){
+  let incoming;
+  try { incoming = parseFile(await file.text(), file.name); }
+  catch(e){ toast("Couldn't import: " + e.message, null, true); return; }
+  const n = incoming.comments.filter(c => String(c.replace || "").trim()).length;
+  if (!bank || !bank.comments.length){ await replaceWith(incoming, file.name); return; }
+  openDialog("Import " + file.name, [
+    h("p", null, `This file has ${plural(n, "comment")}. You have ${plural(bank.comments.length, "comment")} in MVP Feedback.`),
+    h("p", null, h("b", null, "Merge"), " adds the comments you don't have yet and keeps all of yours, with your edits, order and stars."),
+    h("p", null, h("b", null, "Replace All"), " swaps your bank for this file. Stars stay on comments with the same wording. You can undo straight afterwards.")],
+    [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Replace All", "replace"), btn("Merge (Keep Mine)", "merge", "primary")],
+    async which => { if (which === "merge") await mergeIn(incoming); else await replaceWith(incoming, file.name); });
+}
+async function mergeIn(incoming){
+  remember();
+  const inc = normalise(incoming);
+  for (const ip of inc.programmes){
+    const lp = progByName(ip.name);
+    if (!lp){ bank.programmes.push(ip); continue; }
+    for (const cr of ip.criteria) if (!lp.criteria.includes(cr)) lp.criteria.push(cr);
+    if (!FB.hasGrid(lp) && FB.hasGrid(ip)){ lp.levels = ip.levels; lp.strands = ip.strands; }
+    else if (FB.hasGrid(lp) && ip.strands) for (const [k, v] of Object.entries(ip.strands)) if (!lp.strands[k]) lp.strands[k] = v;
+    if (!FB.years(lp).length && FB.years(ip).length) lp.years = ip.years;
+  }
+  const have = new Set(bank.comments.map(c => textKey(c.replace)));
+  let added = 0;
+  for (const c of inc.comments){
+    const k = textKey(c.replace);
+    if (have.has(k)) continue;
+    have.add(k); c.id = uid(); bank.comments.push(c); added++;
+  }
+  bank = normalise(bank);
+  await save(); await autoGrids(); render();
+  toast(added ? `Added ${plural(added, "new comment")}. All of yours are kept.` : "Nothing new: you already have every comment in it.", added ? {label: "Undo", run: undoLast} : null);
+}
+async function replaceWith(incoming, name){
+  if (bank) remember();
+  const starred = bank ? favList().map(c => textKey(c.replace)) : [];
+  const next = normalise(Object.assign({}, incoming, {favOrder: incoming.favOrder || []}));
+  for (const c of next.comments) if (starred.includes(textKey(c.replace))) c.fav = true;
+  const rank = c => { const i = starred.indexOf(textKey(c.replace)); return i < 0 ? 1e6 : i; };
+  next.favOrder = [...next.comments.filter(c => c.fav)].sort((a, b) => rank(a) - rank(b)).map(c => c.id);
+  next.source = "file"; next.name = name;
+  bank = next; picks.clear();
+  await save(); await autoGrids(); render();
+  toast(`Loaded ${plural(bank.comments.length, "comment")} from ${name}.`, undoSnap ? {label: "Undo", run: undoLast} : null);
+}
+function confirmReplace(incoming, what, go){
+  openDialog("Replace All?", [h("p", null, `This swaps your ${plural(bank.comments.length, "comment")} for the ${plural(incoming.comments.length, "comment")} in ${what}. Stars stay on comments with the same wording, and you can undo straight afterwards.`)],
+    [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Replace All", "ok", "danger")], go);
+}
+
+/* ---------- the bank inside the download ---------- */
+async function loadSeed(){
+  try {
+    const r = await fetch(chrome.runtime.getURL("seed-bank.json"));
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d && Array.isArray(d.comments) && d.comments.length ? Object.assign({id: String(d.createdAt || "seed")}, d, {id: String(d.id || d.createdAt || "seed")}) : null;
+  } catch(e){ return null; }
+}
+async function useSeed(how){
+  if (!seed) return;
+  seedId = seed.id;
+  await chrome.storage.local.set({seedId});
+  if (how === "merge" && bank && bank.comments.length) await mergeIn(seed);
+  else await replaceWith(seed, "the Espanso Helper web app");
+}
+async function dismissSeed(){ seedId = seed.id; await chrome.storage.local.set({seedId}); render(); }
+
+/* ---------- sites ---------- */
+function sitePattern(input){
+  let t = (input || "").trim();
+  if (!t) return null;
+  if (!/^https?:\/\//i.test(t)) t = "https://" + t;
+  try { const u = new URL(t); return u.hostname.includes(".") ? `https://${u.hostname.toLowerCase()}/*` : null; } catch(e){ return null; }
+}
+async function allowSite(value){
+  const pattern = sitePattern(value);
+  if (!pattern){ toast("Type a web address, such as school.example.com.", null, true); return; }
+  if (DEFAULT_SITES.some(s => s.pattern === pattern) || extraSites.includes(pattern)){ toast("That site is already allowed."); return; }
+  const ok = await chrome.permissions.request({origins: [pattern]}).catch(() => false);
+  if (!ok){ toast("Not allowed. Insert will copy instead on that site.", null, true); return; }
+  extraSites = [...extraSites, pattern];
+  await chrome.storage.local.set({extraSites});
+  toast("Allowed. Reload that page once, then Insert works there.");
+  render();
+}
+async function removeSite(p){
+  extraSites = extraSites.filter(x => x !== p);
+  await chrome.storage.local.set({extraSites});
+  await chrome.permissions.remove({origins: [p]}).catch(() => {});
+  render();
+}
+
+/* ---------- rubric grid editor ---------- */
+function openGrid(p){
+  const L = h("input", {type: "text", value: FB.levels(p).join(", "), placeholder: "1–2, 3–4, 5–6, 7–8"});
+  const Y = h("input", {type: "text", value: FB.years(p).join(", "), placeholder: "Optional, for example: MYP 3, MYP 5"});
+  const rows = p.criteria.map(cr => [cr, h("input", {type: "text", value: FB.strands(p, cr).join(", "), placeholder: "Strands, for example: i, ii, iii"})]);
+  const myp = FB.gridMYP(p), coded = FB.gridFromCodes(p, bank.comments);
+  openDialog(`Rubric Grid: ${p.name}`, [
+    field("Levels (columns)", L, "Separate with commas, lowest first."),
+    rows.length ? h("div", {class: "slabel"}, "Strands (rows) for each criterion") : h("p", {class: "hint"}, "This group has no criteria yet. Add them with Rename or Edit Criteria first."),
+    ...rows.map(([cr, inp]) => field(cr, inp)),
+    field("Years (optional)", Y, "Adds a switch, like MYP 3 / MYP 5."),
+    myp && !FB.hasGrid(p) ? h("p", null, h("button", {type: "button", class: "btn small", onclick: () => {
+      L.value = myp.levels.join(", "); Y.value = myp.years.join(", ");
+      for (const [cr, inp] of rows) inp.value = (myp.strands[cr] || []).join(", ");
+    }}, "Fill In the MYP Sciences Grid")) : null,
+    coded ? h("p", null, h("button", {type: "button", class: "btn small", onclick: async () => {
+      $("#dlg").close(); applyCodes(p, coded); await save(); render();
+      toast(`Grid filled from your codes: ${plural(coded.assign.length, "comment")} placed in their cells.`);
+    }}, "Fill In From Codes (like D1M)"), h("span", {class: "hint"}, "Reads codes such as D1M at the start of a comment: strand D1, level M.")) : null],
+    [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Save Grid", "ok", "primary")],
+    async () => {
+      const split = s => [...new Set(s.split(",").map(x => x.trim()).filter(Boolean))];
+      const levels = split(L.value), ys = split(Y.value), strands = {};
+      for (const [cr, inp] of rows){ const v = split(inp.value); if (v.length) strands[cr] = v; }
+      if (levels.length) p.levels = levels; else delete p.levels;
+      if (Object.keys(strands).length) p.strands = strands; else delete p.strands;
+      if (ys.length) p.years = ys; else delete p.years;
+      await save(); render(); toast(FB.hasGrid(p) ? "Grid saved. It shows in the Rubrics tab." : "Saved. A grid needs levels and at least one criterion's strands.");
+    });
+}
+
+/* ---------- task rubrics ---------- */
+function rubricMenu(e, p){
+  e.stopPropagation(); closeMenus();
+  const m = h("div", {class: "menu pop"},
+    h("button", {onclick: () => { closeMenus(); duplicateRubric(p); }}, p.task ? "Duplicate for a New Task…" : "Make a Task Rubric From This…"),
+    h("button", {onclick: () => { closeMenus(); openGrid(p); }}, "Edit Rows and Columns"),
+    p.task ? h("button", {onclick: () => { closeMenus(); openGroup(p); }}, "Rename") : null,
+    p.task ? h("button", {class: "danger", onclick: () => { closeMenus(); deleteGroup(p, bank.comments.filter(c => c.programme === p.name).length); }}, "Delete Task Rubric") : null);
+  e.currentTarget.closest(".r-row").append(m);
+}
+function duplicateRubric(p){
+  const base = p.task ? p.task.base : p.name;
+  const name = h("input", {type: "text", required: true, value: p.task ? "" : "", placeholder: "For example: Y9 U4 Lab Design"});
+  const ys = FB.years(progByName(base) || p);
+  const year = h("select", null, opt("", "(none)"), ys.map(y => opt(y, y, y === (p.task ? p.task.year : yearFor(p)))));
+  openDialog(p.task ? "Duplicate for a New Task" : "New Task Rubric", [
+    h("p", {class: "hint"}, `Copies “${p.name}”${p.task ? "" : " (the year shown)"} with all its comments, ready to adjust for another task.`),
+    field("Task name", name), ys.length ? field("Year", year) : null],
+    [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Duplicate", "ok", "primary")],
+    async () => {
+      const n = name.value.trim();
+      if (!n){ toast("Give the task a name.", null, true); return true; }
+      if (bank.programmes.some(x => x.name === n)){ toast("There's already a rubric or group with that name.", null, true); return true; }
+      const copy = JSON.parse(JSON.stringify(p));
+      copy.name = n; delete copy.years;
+      copy.task = {base, year: ys.length ? year.value : ""};
+      const yr = copy.task.year;
+      const src = bank.comments.filter(c => c.programme === p.name && FB.isGridComment(c, p) && (p.task || FB.yearOK(c, yr)));
+      bank.programmes.splice(bank.programmes.indexOf(p) + 1, 0, copy);
+      for (const c of src){ const d = JSON.parse(JSON.stringify(c)); d.id = uid(); d.programme = n; d.triggers = []; delete d.fav; delete d.year; bank.comments.push(d); }
+      rub.prog = n; rub.crit = null;
+      await save(); render(); toast(`Made “${n}” with ${plural(src.length, "comment")}.`);
+    });
+}
+// Built-in task rubrics (task-rubrics.js) are added once to a bank; after that they're the teacher's to change.
+async function addBuiltInTasks(){
+  if (!bank || !bank.comments.length || !Array.isArray(window.TASK_RUBRICS)) return;
+  const {tasksAdded = []} = await chrome.storage.local.get("tasksAdded");
+  const done = new Set(tasksAdded); let changed = false;
+  for (const t of window.TASK_RUBRICS){
+    if (done.has(t.id)) continue;
+    done.add(t.id);
+    if (bank.programmes.some(p => p.name === t.name || (p.task && p.task.id === t.id))) continue;
+    bank.programmes.push({name: t.name, criteria: [t.criterion], levels: [...t.levels], strands: {[t.criterion]: [...t.strands]}, task: {base: t.base, year: t.year, id: t.id}});
+    for (const c of t.comments) bank.comments.push(cleanComment({triggers: [c.trigger], replace: c.text, programme: t.name, criterion: t.criterion, strand: c.strand, level: c.level}));
+    changed = true;
+  }
+  await chrome.storage.local.set({tasksAdded: [...done]});
+  if (changed) await save();
+}
+
+/* ---------- DP IA style grids from codes such as "🔴 D1D🎨 - …" ---------- */
+function applyCodes(p, g){
+  p.levels = g.levels;
+  p.strands = Object.assign({}, p.strands || {}, g.strands);
+  for (const a of g.assign) if (!a.c.strand && !a.c.level){ a.c.strand = a.strand; a.c.level = a.level; }
+}
+// Once per group: a group whose comments carry codes gets its grid set up by itself.
+// Groups already checked are remembered, so a grid you later remove stays removed.
+async function autoGrids(){
+  if (!bank) return;
+  const {codeGridsDone = []} = await chrome.storage.local.get("codeGridsDone");
+  let changed = false; const done = new Set(codeGridsDone);
+  for (const p of bank.programmes){
+    if (done.has(p.name)) continue;
+    done.add(p.name);
+    if (FB.hasGrid(p)) continue;
+    const g = FB.gridFromCodes(p, bank.comments);
+    if (g){ applyCodes(p, g); changed = true; }
+  }
+  await chrome.storage.local.set({codeGridsDone: [...done]});
+  if (changed) await save();
+}
+
+/* ---------- start ---------- */
+async function loadState(){
+  const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId"]);
+  bank = s.bank ? normalise(s.bank) : null;
+  prefs = Object.assign({}, PREFS0, s.prefs || {});
+  collapsed = s.collapsed || {}; extraSites = s.extraSites || []; years = s.years || {}; seedId = s.seedId || null;
+  // stars from the old Espanso Helper panel (0.x) move onto the comments once
+  if (bank && Array.isArray(s.favs) && s.favs.length){
+    const old = new Set(s.favs);
+    for (const c of bank.comments) if (old.has(favKey(c)) && !c.fav){ c.fav = true; bank.favOrder.push(c.id); }
+    await chrome.storage.local.set({bank}); await chrome.storage.local.remove("favs");
+  }
+}
+chrome.storage.onChanged.addListener(async (ch, area) => {
+  if (area !== "local") return;
+  // another MVP Feedback window changed something
+  if (ch.bank && ch.bank.newValue && bank && ch.bank.newValue.updatedAt === bank.updatedAt) return;
+  if (document.querySelector("#dlg[open]") || drag) return;
+  await loadState(); render();
+});
+
+$("#q").addEventListener("input", e => { q = e.target.value; renderList(); });
+$("#q").addEventListener("keydown", e => {
+  if (e.key === "Enter"){ const first = $("#list .card"); if (first){ e.preventDefault(); first.click(); } }
+  if (e.key === "Escape" && q){ e.preventDefault(); q = ""; e.target.value = ""; renderList(); }
+});
+document.addEventListener("keydown", e => {
+  if (e.metaKey && e.key.toLowerCase() === "k"){ e.preventDefault(); if (tab !== "comments") showTab("comments"); $("#q").select(); }
+});
+$("#tabComments").addEventListener("click", () => showTab("comments"));
+$("#tabRubrics").addEventListener("click", () => showTab("rubrics"));
+$("#tabSetup").addEventListener("click", () => showTab("setup"));
+$("#addBtn").addEventListener("click", e => { e.stopPropagation(); const m = $("#addMenu"); const open = m.hidden; closeMenus(); m.hidden = !open; $("#addBtn").setAttribute("aria-expanded", String(open)); });
+$("#addComment").addEventListener("click", () => { closeMenus(); openEdit(null); });
+$("#addGroup").addEventListener("click", () => { closeMenus(); if (!bank) bank = normalise({}); openGroup(null); });
+$("#file").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importFile(f); });
+setInterval(() => { if (tab === "setup" && !document.querySelector("#dlg[open]")) renderSetup(); }, 60000);
+
+(async () => {
+  await loadState();
+  seed = await loadSeed();
+  // first run: start with the bank that came inside the download
+  if (!bank && seed){
+    seedId = seed.id;
+    bank = normalise(Object.assign({}, seed, {source: "download", name: "the Espanso Helper web app"}));
+    await chrome.storage.local.set({bank, seedId});
+  }
+  await autoGrids();
+  await addBuiltInTasks();
+  render(); $("#q").focus();
+})();

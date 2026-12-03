@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MVP Feedback</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+<header>
+  <div class="title"><img src="icons/icon-32.png" alt="" width="22" height="22"> MVP Feedback <span class="tagline">IB Comment Bank</span></div>
+  <div class="ptabs" role="tablist">
+    <button id="tabComments" class="on" role="tab" aria-selected="true">Comments</button>
+    <button id="tabRubrics" role="tab" aria-selected="false">Rubrics <span id="rubricCount" class="badge" hidden></span></button>
+    <button id="tabSetup" role="tab" aria-selected="false">⚙︎ Setup <span id="setupDot" class="dot" hidden></span></button>
+  </div>
+</header>
+
+<section id="pComments" class="pane">
+  <div class="sr">
+    <input id="q" type="search" placeholder="Search…  ⌘K" autocomplete="off" spellcheck="false" aria-label="Search comments">
+    <div class="menu-wrap">
+      <button id="addBtn" class="btn primary" aria-haspopup="true" aria-expanded="false">+ Add ▾</button>
+      <div id="addMenu" class="menu" hidden>
+        <button id="addComment">New Comment</button>
+        <button id="addGroup">New Group</button>
+      </div>
+    </div>
+  </div>
+  <div id="list" class="list" aria-live="polite"></div>
+</section>
+
+<section id="pRubrics" class="pane" hidden>
+  <div id="rubrics" class="rubrics"></div>
+  <div id="tray" class="tray"></div>
+</section>
+
+<section id="pSetup" class="pane" hidden>
+  <div id="setup" class="setup"></div>
+</section>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<input id="file" type="file" accept=".json,.yml,.yaml,application/json,text/yaml" hidden>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/js-yaml.min.js"></script>
+<script src="feedback-core.js"></script>
+<script src="task-rubrics.js"></script>
+<script src="insert.js"></script>
+<script src="sidepanel.js"></script>
+</body>
+</html>

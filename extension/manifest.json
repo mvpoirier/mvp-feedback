@@ -1,0 +1,69 @@
+{
+  "manifest_version": 3,
+  "name": "MVP Feedback",
+  "short_name": "MVP Feedback",
+  "version": "1.0.2",
+  "description": "Mike Poirier's IB Comment Bank in Chrome's side panel: student feedback, MYP and DP rubrics. Click to insert at the cursor.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAk6DOnvr9mbk4g0ezL6aeRPfAeLOzY+w1WRCvT4KvKlh4kLbEz8oOqc0EySH4umYhoZcxvxUD7IBg17dp6arg3Y9QKJqKI8IWTqOud9i4MdgK+KGbxgVQ8BFS2m6ptfWAJT5xQfw2As1zUS1jAN2Xa/OE51IZiLiq0ZCpiKHlOZrBLbwFI27+77ALfG9ASlrlxns4wUe/y4VfoNAU31aCXi7qB6wcH5EaL+rnP07GwXct57cD2+nmMa8AycnGQ/z1AJDrEuSBoX3CfDJIQXMyH+JN57f2En4hq1XQKfqNLZnRXWPDKrRu5MSTW5orTxX1uOk+t4h2CHAhsBQzJtLMKwIDAQAB",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Open MVP Feedback",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "scripting",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://docs.google.com/*",
+    "https://*.managebac.com/*",
+    "https://*.managebac.cn/*",
+    "https://*.toddleapp.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://docs.google.com/*",
+        "https://*.managebac.com/*",
+        "https://*.managebac.cn/*",
+        "https://*.toddleapp.com/*"
+      ],
+      "js": [
+        "content/focus-tracker.js"
+      ],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_start"
+    }
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+E",
+        "mac": "Command+Shift+E"
+      },
+      "description": "Open MVP Feedback"
+    }
+  }
+}
