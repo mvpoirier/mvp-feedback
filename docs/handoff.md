@@ -2,6 +2,7 @@
 
 ## Where Things Stand (2026-12-03)
 
+- MVP Feedback 1.0.4 ships Mike's bank built in (`extension/mvp_espanso.yaml`, 222 comments); the web app reads the same file. To update it, see "Updating Mike's Bank" in CLAUDE.md.
 - MVP Feedback 1.0.3 adds What's New in Setup. Versions are in `CHANGELOG.md`; merging a new version to `main` makes a GitHub Release (`.github/workflows/release.yml`).
 - MVP Feedback 1.0.2: moved here from `mvpoirier/espanso-helper` (where it was MVPraise 1.0 and 1.0.1) and renamed. Same extension ID (manifest `key`), so data carries over.
 - Tabs: Comments (Favourites pinned on top, folding groups and criteria, drag to reorder, add/edit/delete with Undo, click to Insert), Rubrics (MYP Sciences with MYP 3 / MYP 5, DP IA grid from D1M-style codes, task rubrics such as Y9 U2 Lab Design, Copy / Insert / ✕ Clear), Setup (backup, Espanso export, import with Merge or Replace All, grids, settings, sites).

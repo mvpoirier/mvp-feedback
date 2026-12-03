@@ -1,11 +1,18 @@
 # Changelog
 
 What changed in each version of MVP Feedback. The newest version is at the top.
-Each version also has a [GitHub Release](https://github.com/mvpoirier/mvp-feedback/releases) with its zip.
+From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoirier/mvp-feedback/releases) with its zip.
 
 <!-- To release: bump "version" in extension/manifest.json, add a "## X.Y.Z (YYYY-MM-DD)" section here
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
+
+## 1.0.4 (2026-12-03)
+
+- Mike's comment bank now comes built in: 222 comments, with the MYP Sciences grid (MYP 3 and MYP 5), DP IA and the Y9 U2 Lab Design task rubric. A new or empty MVP Feedback opens with them ready.
+- When a later version brings a newer bank, Setup offers Merge (Keep Mine), Replace All or Ignore, so your stars and edits are never wiped without asking.
+- A bank added by the Espanso Helper web app's download still comes first.
+- Updates to the built-in bank are always merged in, so comments and task rubrics already shipped are never lost.
 
 ## 1.0.3 (2026-12-03)
 
