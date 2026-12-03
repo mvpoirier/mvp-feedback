@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 cp -R extension "$tmp/MVP Feedback"
 rm -f "$tmp/MVP Feedback/seed-bank.json"
+cp CHANGELOG.md "$tmp/MVP Feedback/CHANGELOG.md"   # read by What's New in Setup
 rm -f downloads/mvp-feedback.zip
 (cd "$tmp" && zip -qrX - "MVP Feedback" -x '*.DS_Store') > downloads/mvp-feedback.zip
 rm -rf "$tmp"

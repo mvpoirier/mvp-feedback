@@ -122,6 +122,8 @@ mark{background:#fde7a6;color:inherit;border-radius:2px}
 .scard.notice{border-color:var(--accent);background:var(--accent-soft)}
 .scard h4{margin:0 0 6px;font-size:13px}
 .scard p{margin:6px 0}
+.news{margin:4px 0;padding-left:18px}
+.news li{margin:3px 0}
 .glist,.sites{list-style:none;padding:0;margin:6px 0 0}
 .glist li,.sites li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px}
 .glist li:last-child,.sites li:last-child{border-bottom:0}
