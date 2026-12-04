@@ -7,6 +7,10 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.0.6 (2026-12-04)
+
+- Comment bank updated: the MYP Criterion A i 1–2 comment was in the bank twice with the same words, once for MYP 3 and once for MYP 5. There is now one copy, set to Both, so it still shows in the MYP 3 and MYP 5 grids. Its shortcut is \m3ai12 (\m5ai12 is gone).
+
 ## 1.0.5 (2026-12-04)
 
 - MVP Feedback now remembers which tab you were on. Close and reopen the side panel and it comes back to Comments, Rubrics or Setup, wherever you left it.
