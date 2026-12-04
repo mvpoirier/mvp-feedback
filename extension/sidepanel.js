@@ -25,10 +25,11 @@ let changes = [];         // CHANGELOG.md entries: {version, date, notes}
 const VERSION = chrome.runtime.getManifest().version;
 const RELEASES = "https://github.com/mvpoirier/mvp-feedback/releases";
 const BUILT_IN = "mvp_espanso.yaml";
-let tab = "comments";
+let tab = "rubrics";      // first open starts on Rubrics; after that the last tab used wins
 let q = "";
 const picks = new Map();  // rubric toggles: "group\0criterion\0strand" -> comment id
-const rub = {prog: null, crit: null};
+const rub = {prog: null, crit: null};   // the rubric and criterion on show (remembered)
+let savedRubric = "";     // what was last stored, so unchanged picks are not written again
 
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -166,6 +167,7 @@ function showTab(t){
 }
 function render(){
   const n = rubricPicks().length;
+  saveRubric();
   $("#rubricCount").hidden = !n; $("#rubricCount").textContent = n;
   if (tab === "setup" && seenVersion !== VERSION){ seenVersion = VERSION; chrome.storage.local.set({seenVersion}); }
   $("#setupDot").hidden = !newSeed() && seenVersion === VERSION;
@@ -612,7 +614,7 @@ function renderRubrics(){
       main.length ? h("optgroup", {label: "Rubrics"}, main.map(x => opt(x.name, x.name, x.name === p.name))) : null,
       tasks.length ? h("optgroup", {label: "Task Rubrics"}, tasks.map(x => opt(x.name, "📋 " + x.name + (x.task.year ? " · " + x.task.year : ""), x.name === p.name))) : null),
     p.task ? (p.task.year ? h("span", {class: "r-year"}, p.task.year) : null) : yearSwitch(p), menuBtn));
-  if (p.task) box.append(h("div", {class: "r-task muted"}, "📋 Task rubric" + (p.task.base ? ` from ${p.task.base}` : "") + ". Tap ✎ to change a comment, or + to write one."));
+  if (p.task) box.append(h("div", {class: "r-task muted"}, "📋 Task rubric" + (p.task.base ? ` from ${p.task.base}` : "") + ". Tap ✎ in Feedback to change a comment, or + to write one."));
   box.append(h("div", {class: "r-crits"}, crits.map(cr => {
     const n = [...picks.keys()].filter(k => k.startsWith(pickKey(p.name, cr, ""))).length;
     return h("button", {class: "r-crit" + (cr === crit ? " on" : ""), title: cr, onclick: () => { rub.crit = cr; render(); }},
@@ -624,7 +626,7 @@ function renderRubrics(){
     const k = pickKey(p.name, crit, s);
     const pickedId = picks.get(k), picked = pickedId && byId(pickedId);
     const row = h("div", {class: "r-strand" + (picked ? " has" : "")},
-      h("div", {class: "r-sh"}, h("b", null, FB.rowLabel(crit, s))));
+      h("div", {class: "r-sh", title: crit + " " + s}, h("b", null, FB.rowLabel(crit, s))));
     const lv = h("div", {class: "r-lv", style: `grid-template-columns:repeat(${levels.length}, 1fr)`});
     for (const l of levels){
       const cell = mine.filter(c => c.criterion === crit && c.strand === s && c.level === l);
@@ -640,23 +642,73 @@ function renderRubrics(){
           render();
         }}, cell.length ? (LEVEL_ICON[l] ? LEVEL_ICON[l] + " " : "") + l + (cell.length > 1 ? ` ·${cell.length}` : "") : "+"));
     }
-    row.append(lv);
-    if (picked) row.append(h("div", {class: "r-txt"}, h("span", null, picked.replace),
-      h("button", {class: "icon", title: "Edit this comment", "aria-label": "Edit this comment", onclick: () => openEdit(picked)}, "✎")));
+    row.append(lv);   // the comment itself shows in the Feedback list below, so these buttons never move
     box.append(row);
   }
   renderTray();
 }
 function rubricText(){ return rubricPicks().map(c => c.replace.trim()).join("\n\n"); }   // a blank line between strand comments
+function critTitle(crit){ const L = FB.letter(crit); return L ? "Criterion " + L : crit; }
+// A best-fit hint: the average position of the chosen strand levels in this rubric's level list. The teacher decides the mark.
+function suggestedLevel(p, chosen){
+  const levels = FB.levels(p);
+  const at = chosen.map(c => levels.indexOf(c.level)).filter(i => i >= 0);
+  if (at.length < 2) return "";
+  return levels[Math.round(at.reduce((x, y) => x + y, 0) / at.length)];
+}
 function renderTray(){
   const tray = $("#tray"), chosen = rubricPicks(), n = chosen.length;
-  const labels = chosen.map(c => FB.rowLabel(c.criterion, c.strand));
+  const progs = new Set(chosen.map(c => c.programme));
+  const list = h("div", {class: "fb-list"});
+  if (!n) list.append(h("div", {class: "fb-empty muted"}, "Tap a level on a strand and its comment appears here."));
+  const groups = [];
+  for (const c of chosen){
+    const last = groups[groups.length - 1];
+    if (last && last.prog === c.programme && last.crit === c.criterion) last.items.push(c);
+    else groups.push({prog: c.programme, crit: c.criterion, items: [c]});
+  }
+  for (const g of groups){
+    const p = progByName(g.prog), hint = p ? suggestedLevel(p, g.items) : "";
+    list.append(h("div", {class: "fb-head"},
+      h("b", null, (progs.size > 1 ? g.prog + " · " : "") + critTitle(g.crit)),
+      h("span", {class: "muted"}, g.items.map(c => c.level).join(", ")),
+      hint ? h("span", {class: "fb-mark", title: "A best-fit hint from the average of the strand levels you picked. You decide the mark."}, "about " + hint) : null));
+    for (const c of g.items){
+      list.append(h("div", {class: "fb-item"},
+        h("span", null, c.replace.trim()),
+        h("button", {class: "icon", title: "Edit this comment", "aria-label": "Edit this comment", onclick: () => openEdit(c)}, "✎"),
+        h("button", {class: "icon", title: "Take this comment out", "aria-label": "Take this comment out", onclick: () => {
+          for (const [k, id] of picks) if (id === c.id) picks.delete(k);
+          render();
+        }}, "✕")));
+    }
+  }
   tray.replaceChildren(
-    h("div", {class: "t-top"}, h("span", null, h("b", null, n ? `${plural(n, "comment")} on` : "Nothing on yet"), n ? ` (${labels.join(", ")})` : "")),
+    h("div", {class: "t-top"}, h("span", null, h("b", null, "Feedback"), n ? " · " + plural(n, "comment") : "")),
+    list,
     h("div", {class: "t-btns"},
-      h("button", {class: "btn clear", disabled: !n, title: "Turn off every selected comment", onclick: () => { picks.clear(); render(); toast("Cleared."); }}, "✕ Clear"),
+      h("button", {class: "btn clear", disabled: !n, title: "Turn off every selected comment", onclick: clearRubric}, "✕ Clear"),
       h("button", {class: "btn", disabled: !n, onclick: () => copy(rubricText(), "Copied. Press ⌘V to paste.")}, "Copy"),
       h("button", {class: "btn primary", disabled: !n, onclick: insertRubric}, "Insert")));
+}
+function clearRubric(){
+  const before = [...picks]; if (!before.length) return;
+  picks.clear(); render();
+  toast("Cleared.", {label: "Undo", run: () => { picks.clear(); for (const [k, id] of before) picks.set(k, id); render(); }});
+}
+// The open rubric and its picks survive closing the panel, until Clear or Insert.
+function saveRubric(){
+  const json = JSON.stringify({picks: [...picks], prog: rub.prog, crit: rub.crit});
+  if (json === savedRubric) return;
+  savedRubric = json;
+  chrome.storage.local.set({rubricState: JSON.parse(json)});
+}
+async function loadRubric(){
+  const {rubricState: r} = await chrome.storage.local.get("rubricState");
+  if (!r) return;
+  rub.prog = r.prog || null; rub.crit = r.crit || null;
+  picks.clear(); for (const [k, id] of r.picks || []) if (byId(id)) picks.set(k, id);
+  savedRubric = JSON.stringify(r);
 }
 async function insertRubric(){
   const n = rubricPicks().length; if (!n) return;
@@ -1076,7 +1128,7 @@ async function loadState(){
 }
 chrome.storage.onChanged.addListener(async (ch, area) => {
   if (area !== "local") return;
-  if (Object.keys(ch).every(k => k === "lastTab")) return;   // only the open tab was saved
+  if (Object.keys(ch).every(k => k === "lastTab" || k === "rubricState")) return;   // only the open tab or rubric picks were saved
   // another MVP Feedback window changed something
   if (ch.bank && ch.bank.newValue && bank && ch.bank.newValue.updatedAt === bank.updatedAt) return;
   if (document.querySelector("#dlg[open]") || drag) return;
@@ -1112,7 +1164,8 @@ setInterval(() => { if (tab === "setup" && !document.querySelector("#dlg[open]")
   }
   await autoGrids();
   await addBuiltInTasks();
+  await loadRubric();
   const {lastTab} = await chrome.storage.local.get("lastTab");
-  if (lastTab === "rubrics" || lastTab === "setup") showTab(lastTab);
-  else { render(); $("#q").focus(); }
+  if (lastTab === "comments" || lastTab === "setup") showTab(lastTab);
+  else render();   // Rubrics, the first tab
 })();

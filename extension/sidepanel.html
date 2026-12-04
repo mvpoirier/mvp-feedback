@@ -10,13 +10,18 @@
 <header>
   <div class="title"><img src="icons/icon-32.png" alt="" width="22" height="22"> MVP Feedback <span class="tagline">IB Comment Bank</span></div>
   <div class="ptabs" role="tablist">
-    <button id="tabComments" class="on" role="tab" aria-selected="true">Comments</button>
-    <button id="tabRubrics" role="tab" aria-selected="false">Rubrics <span id="rubricCount" class="badge" hidden></span></button>
+    <button id="tabRubrics" class="on" role="tab" aria-selected="true">Rubrics <span id="rubricCount" class="badge" hidden></span></button>
+    <button id="tabComments" role="tab" aria-selected="false">Comments</button>
     <button id="tabSetup" role="tab" aria-selected="false">⚙︎ Setup <span id="setupDot" class="dot" hidden></span></button>
   </div>
 </header>
 
-<section id="pComments" class="pane">
+<section id="pRubrics" class="pane">
+  <div id="rubrics" class="rubrics"></div>
+  <div id="tray" class="tray"></div>
+</section>
+
+<section id="pComments" class="pane" hidden>
   <div class="sr">
     <input id="q" type="search" placeholder="Search…  ⌘K" autocomplete="off" spellcheck="false" aria-label="Search comments">
     <div class="menu-wrap">
@@ -28,11 +33,6 @@
     </div>
   </div>
   <div id="list" class="list" aria-live="polite"></div>
-</section>
-
-<section id="pRubrics" class="pane" hidden>
-  <div id="rubrics" class="rubrics"></div>
-  <div id="tray" class="tray"></div>
 </section>
 
 <section id="pSetup" class="pane" hidden>

@@ -52,17 +52,21 @@ const stub = `(() => {
     const shot = name => page.screenshot({ path: path.join(out, `${name}-${scheme}.jpg`), type: 'jpeg', quality: 82 });
 
     // Comments: open the first group and star two comments so Favourites shows
+    await page.click('#tabComments');
+    await page.waitForTimeout(300);
     await page.locator('.gh').first().click();
     await page.waitForTimeout(300);
     const stars = page.locator('.star');
     for (const i of [0, 2]) if (i < await stars.count()) { await stars.nth(i).click(); await page.waitForTimeout(200); }
     await shot('comments');
 
-    // Rubrics: turn on two strand levels so the comments and the Insert tray show
+    // Rubrics: open the built-in task rubric and turn on three strand levels so the Feedback list shows
     await page.click('#tabRubrics');
     await page.waitForTimeout(500);
+    const task = await page.$$eval('#rubrics select option', o => (o.find(x => /Lab Design/.test(x.value)) || {}).value);
+    if (task) { await page.selectOption('#rubrics select', task); await page.waitForTimeout(300); }
     const levels = page.locator('.r-lv button');
-    for (const i of [1, 6]) if (i < await levels.count()) { await levels.nth(i).click(); await page.waitForTimeout(200); }
+    for (const i of task ? [4, 11, 21] : [1, 6]) if (i < await levels.count()) { await levels.nth(i).click(); await page.waitForTimeout(200); }
     await shot('rubrics');
 
     await page.click('#tabSetup');
