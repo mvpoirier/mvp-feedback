@@ -7,6 +7,11 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.0.8 (2026-12-04)
+
+- On Rubrics, Feedback now folds into one slim bar above Clear, Copy and Insert, so it never covers the strands. The bar shows how many comments you picked, which strands, and the mark hint. Tap it to open the full list, and tap again to fold it.
+- Hover over a level button to preview its comment in a strip just above the Feedback bar. The strip never covers the button you're pointing at, and it goes away when you move off.
+
 ## 1.0.7 (2026-12-04)
 
 - Rubrics is now the first tab, and MVP Feedback opens on it the first time. After that it still reopens on the tab you used last.

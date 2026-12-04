@@ -29,7 +29,8 @@ let tab = "rubrics";      // first open starts on Rubrics; after that the last t
 let q = "";
 const picks = new Map();  // rubric toggles: "group\0criterion\0strand" -> comment id
 const rub = {prog: null, crit: null};   // the rubric and criterion on show (remembered)
-let savedRubric = "";     // what was last stored, so unchanged picks are not written again
+let savedRubric = "";
+let fbOpen = false;       // the Feedback list is folded into a bar until tapped     // what was last stored, so unchanged picks are not written again
 
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -631,21 +632,24 @@ function renderRubrics(){
     for (const l of levels){
       const cell = mine.filter(c => c.criterion === crit && c.strand === s && c.level === l);
       const idx = picked ? cell.indexOf(picked) : -1;
-      lv.append(h("button", {class: "r-l" + (idx >= 0 ? " on" : "") + (cell.length ? "" : " none"),
-        "aria-pressed": String(idx >= 0),
-        title: cell.length ? cell.map(c => c.replace).join("\n\n") : "No comment for this yet. Click to write one.",
+      const b = h("button", {class: "r-l" + (idx >= 0 ? " on" : "") + (cell.length ? "" : " none"),
+        "aria-pressed": String(idx >= 0), "data-pv": k + "\u0000" + l,
+        title: cell.length ? null : "No comment for this yet. Click to write one.",
         onclick: () => {
           if (!cell.length){ openEdit(null, p.name, {criterion: crit, strand: s, level: l}); return; }
           // on; tap again for the next comment in this cell (if there are several), then off
           const next = idx + 1 < cell.length ? cell[idx + 1] : null;
           if (next) picks.set(k, next.id); else picks.delete(k);
           render();
-        }}, cell.length ? (LEVEL_ICON[l] ? LEVEL_ICON[l] + " " : "") + l + (cell.length > 1 ? ` ·${cell.length}` : "") : "+"));
+        }}, cell.length ? (LEVEL_ICON[l] ? LEVEL_ICON[l] + " " : "") + l + (cell.length > 1 ? ` ·${cell.length}` : "") : "+");
+      b._pv = {cell, idx, label: FB.rowLabel(crit, s) + " " + l};   // for the hover preview
+      lv.append(b);
     }
     row.append(lv);   // the comment itself shows in the Feedback list below, so these buttons never move
     box.append(row);
   }
   renderTray();
+  if (hoverKey) showPreview(box.querySelector(`[data-pv="${CSS.escape(hoverKey)}"]`));   // keep the preview after a click
 }
 function rubricText(){ return rubricPicks().map(c => c.replace.trim()).join("\n\n"); }   // a blank line between strand comments
 function critTitle(crit){ const L = FB.letter(crit); return L ? "Criterion " + L : crit; }
@@ -683,14 +687,38 @@ function renderTray(){
         }}, "✕")));
     }
   }
-  tray.replaceChildren(
-    h("div", {class: "t-top"}, h("span", null, h("b", null, "Feedback"), n ? " · " + plural(n, "comment") : "")),
-    list,
+  const hints = groups.map(g => { const p = progByName(g.prog), x = p ? suggestedLevel(p, g.items) : ""; return x ? (groups.length > 1 ? FB.critShort(g.crit) + " about " : "about ") + x : ""; }).filter(Boolean);
+  if (!n) fbOpen = false;
+  tray.classList.toggle("open", fbOpen);
+  tray.replaceChildren(...[
+    h("button", {class: "fb-bar", "aria-expanded": String(fbOpen), disabled: !n, title: fbOpen ? "Fold the Feedback list" : "Open the Feedback list",
+      onclick: () => { fbOpen = !fbOpen; hidePreview(); renderTray(); }},
+      h("b", null, "Feedback " + (fbOpen ? "▾" : "▸")),
+      h("span", {class: "c"}, n ? plural(n, "comment") + (fbOpen ? " · tap to fold" : " · " + chosen.map(c => FB.rowLabel(c.criterion, c.strand)).join(" ")) : "Tap a level to add its comment"),
+      hints.length ? h("span", {class: "fb-mark", title: "A best-fit hint from the average of the strand levels you picked. You decide the mark."}, hints.join(" · ")) : null),
+    fbOpen ? list : null,
     h("div", {class: "t-btns"},
       h("button", {class: "btn clear", disabled: !n, title: "Turn off every selected comment", onclick: clearRubric}, "✕ Clear"),
       h("button", {class: "btn", disabled: !n, onclick: () => copy(rubricText(), "Copied. Press ⌘V to paste.")}, "Copy"),
-      h("button", {class: "btn primary", disabled: !n, onclick: insertRubric}, "Insert")));
+      h("button", {class: "btn primary", disabled: !n, onclick: insertRubric}, "Insert"))].filter(Boolean));
 }
+/* ---------- hover preview: the comment under the mouse, in a strip that never covers it ---------- */
+let hoverKey = null;
+function showPreview(b){
+  const pv = $("#preview");
+  if (!b || !b._pv || !b._pv.cell.length || fbOpen){ hidePreview(); return; }
+  hoverKey = b.dataset.pv;
+  const {cell, idx, label} = b._pv, c = idx >= 0 ? cell[idx] : cell[0];
+  const what = idx < 0 ? "tap to pick" : idx + 1 < cell.length ? "on · tap for the next one" : "on · tap to turn off";
+  pv.replaceChildren(h("span", {class: "k"}, `Preview · ${label}` + (cell.length > 1 ? ` (${(idx >= 0 ? idx : 0) + 1} of ${cell.length})` : "") + ` · ${what}`), c.replace.trim());
+  pv.hidden = false;
+  // sit just above the Feedback bar, unless that would cover the button under the mouse
+  pv.style.top = ""; pv.style.bottom = ($("#tray").offsetHeight + 6) + "px";
+  const pr = pv.getBoundingClientRect(), br = b.getBoundingClientRect();
+  if (br.bottom > pr.top - 4){ pv.style.bottom = ""; pv.style.top = "6px"; }
+}
+function hidePreview(){ hoverKey = null; $("#preview").hidden = true; }
+
 function clearRubric(){
   const before = [...picks]; if (!before.length) return;
   picks.clear(); render();
@@ -1145,6 +1173,10 @@ document.addEventListener("keydown", e => {
 });
 $("#tabComments").addEventListener("click", () => showTab("comments"));
 $("#tabRubrics").addEventListener("click", () => showTab("rubrics"));
+$("#rubrics").addEventListener("mouseover", e => { const b = e.target.closest(".r-l"); if (b) showPreview(b); else if (hoverKey) hidePreview(); });
+$("#rubrics").addEventListener("mouseleave", hidePreview);
+$("#rubrics").addEventListener("focusin", e => { const b = e.target.closest(".r-l"); if (b) showPreview(b); });
+$("#rubrics").addEventListener("focusout", hidePreview);
 $("#tabSetup").addEventListener("click", () => showTab("setup"));
 $("#addBtn").addEventListener("click", e => { e.stopPropagation(); const m = $("#addMenu"); const open = m.hidden; closeMenus(); m.hidden = !open; $("#addBtn").setAttribute("aria-expanded", String(open)); });
 $("#addComment").addEventListener("click", () => { closeMenus(); openEdit(null); });

@@ -1,6 +1,10 @@
 # Handoff
 
-## Where Things Stand (2026-12-03)
+## Where Things Stand (2026-12-04)
+
+- MVP Feedback 1.0.7 (PR #7, release v1.0.7): tabs go Rubrics, Comments, Setup (first open is Rubrics, then the last tab wins). Rubrics level buttons sit inline with each strand and never move; picked comments collect in a Feedback list (✎ edit, ✕ remove) grouped by criterion with a best-fit mark hint. The open rubric, criterion and picks are kept in `rubricState` until Clear or Insert; Clear has Undo.
+- MVP Feedback 1.0.8: Feedback folds into a slim bar (tap to open the list over the panel) so it never covers the strands; hovering a level shows its comment in a preview strip that flips to the top if it would cover the button.
+- Ideas Mike may want later: keyboard shortcuts on Rubrics, a student list, comment search on Rubrics, a one-off personal line.
 
 - MVP Feedback 1.0.4 ships Mike's bank built in (`extension/mvp_espanso.yaml`, 222 comments); the web app reads the same file. To update it, see "Updating Mike's Bank" in CLAUDE.md.
 - MVP Feedback 1.0.3 adds What's New in Setup. Versions are in `CHANGELOG.md`; merging a new version to `main` makes a GitHub Release (`.github/workflows/release.yml`).
