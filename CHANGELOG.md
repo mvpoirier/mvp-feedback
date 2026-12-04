@@ -7,6 +7,14 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.0.7 (2026-12-04)
+
+- Rubrics is now the first tab, and MVP Feedback opens on it the first time. After that it still reopens on the tab you used last.
+- On Rubrics, the level buttons sit beside each strand name and no longer move when you pick a level. The comments you pick collect in a Feedback list at the bottom, where ✎ edits a comment and ✕ takes it out.
+- The Feedback list groups comments by criterion and shows a best-fit mark hint, such as "about 5", from the strand levels you picked. You still decide the mark.
+- MVP Feedback remembers the rubric and criterion you had open, and the levels you picked, even if you close the panel. They stay until you Clear or Insert.
+- ✕ Clear now offers Undo for a few seconds.
+
 ## 1.0.6 (2026-12-04)
 
 - Comment bank updated: the MYP Criterion A i 1–2 comment was in the bank twice with the same words, once for MYP 3 and once for MYP 5. There is now one copy, set to Both, so it still shows in the MYP 3 and MYP 5 grids. Its shortcut is \m3ai12 (\m5ai12 is gone).
