@@ -155,6 +155,7 @@ async function undoLast(){
 
 /* ---------- tabs ---------- */
 function showTab(t){
+  if (t !== tab) chrome.storage.local.set({lastTab: t});   // reopening the panel comes back to this tab
   tab = t;
   for (const [id, name] of [["#tabComments", "comments"], ["#tabRubrics", "rubrics"], ["#tabSetup", "setup"]]){
     $(id).classList.toggle("on", t === name); $(id).setAttribute("aria-selected", String(t === name));
@@ -646,7 +647,7 @@ function renderRubrics(){
   }
   renderTray();
 }
-function rubricText(){ return rubricPicks().map(c => c.replace.trim()).join("\n"); }
+function rubricText(){ return rubricPicks().map(c => c.replace.trim()).join("\n\n"); }   // a blank line between strand comments
 function renderTray(){
   const tray = $("#tray"), chosen = rubricPicks(), n = chosen.length;
   const labels = chosen.map(c => FB.rowLabel(c.criterion, c.strand));
@@ -1075,6 +1076,7 @@ async function loadState(){
 }
 chrome.storage.onChanged.addListener(async (ch, area) => {
   if (area !== "local") return;
+  if (Object.keys(ch).every(k => k === "lastTab")) return;   // only the open tab was saved
   // another MVP Feedback window changed something
   if (ch.bank && ch.bank.newValue && bank && ch.bank.newValue.updatedAt === bank.updatedAt) return;
   if (document.querySelector("#dlg[open]") || drag) return;
@@ -1110,5 +1112,7 @@ setInterval(() => { if (tab === "setup" && !document.querySelector("#dlg[open]")
   }
   await autoGrids();
   await addBuiltInTasks();
-  render(); $("#q").focus();
+  const {lastTab} = await chrome.storage.local.get("lastTab");
+  if (lastTab === "rubrics" || lastTab === "setup") showTab(lastTab);
+  else { render(); $("#q").focus(); }
 })();

@@ -7,6 +7,11 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.0.5 (2026-12-04)
+
+- MVP Feedback now remembers which tab you were on. Close and reopen the side panel and it comes back to Comments, Rubrics or Setup, wherever you left it.
+- Copy and Insert on the Rubrics tab put an empty line between each strand comment, so each one reads as its own paragraph.
+
 ## 1.0.4 (2026-12-03)
 
 - Mike's comment bank now comes built in: 222 comments, with the MYP Sciences grid (MYP 3 and MYP 5), DP IA and the Y9 U2 Lab Design task rubric. A new or empty MVP Feedback opens with them ready.
