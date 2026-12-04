@@ -8,6 +8,8 @@
 - Tabs: Comments (Favourites pinned on top, folding groups and criteria, drag to reorder, add/edit/delete with Undo, click to Insert), Rubrics (MYP Sciences with MYP 3 / MYP 5, DP IA grid from D1M-style codes, task rubrics such as Y9 U2 Lab Design, Copy / Insert / ✕ Clear), Setup (backup, Espanso export, import with Merge or Replace All, grids, settings, sites).
 - The Espanso Helper web app downloads `downloads/mvp-feedback.zip` from https://mvpoirier.github.io/mvp-feedback/. `feedback-core.js` and `task-rubrics.js` are copied in both repos; keep them the same.
 
+- Reviewers (4 Dec 2026, from Workflow HQ): `REVIEWER.md`, `docs/review/` (empty queue and templates) and `docs/ideas/` set up as in Mike's other repos; roles in `AGENTS.md`, builder steps under Working with Reviewers in `CLAUDE.md`. The repo is now on the Workflow HQ page.
+
 ## Open Work
 
 - Mike to confirm the site and the download work after Pages is turned on.

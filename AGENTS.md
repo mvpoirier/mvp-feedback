@@ -10,6 +10,15 @@ The sister app [Espanso Helper](https://github.com/mvpoirier/espanso-helper) (ht
 
 **Owner:** Mike Poirier (teacher). He decides what goes in. Keep replies short and in plain language. Where things stand: `docs/handoff.md`.
 
+## Roles
+
+The **prompt decides the role, not the model**.
+
+| Role | Does | Read next |
+|---|---|---|
+| **Builder** | Plans with Mike, changes the code, runs the checks, merges and releases. Writes reviewer briefs, keeps the queue and checks every reviewer finding. Only one builder at a time. | `CLAUDE.md` |
+| **Reviewer** | Audits, playtests, reviews layouts and code, drafts ideas and content. Never changes the product. | `REVIEWER.md`, then `docs/review/QUEUE.md` |
+
 ## Mike's Hard Rules
 
 - **Ask first, then wait for "go".** Before changing code, content, config, the repo or anything published: summarise the plan, ask for any last feedback, and start only after Mike says "start" or "go". Reading, research and review notes need no "go".
@@ -28,6 +37,13 @@ The sister app [Espanso Helper](https://github.com/mvpoirier/espanso-helper) (ht
 
 No build step and no test suite. Load `extension/` in Chrome (`chrome://extensions`, Developer mode, Load unpacked), then try Comments, Rubrics and Setup, including import, export and Insert in a Google Doc comment. Check the side panel's console for errors.
 
-## Branches
+## Branches and Files
 
-Pushing to `main` updates the site and the download, so only the builder merges to `main`, after Mike's "go".
+- Reviewers: `review/NN-<topic>`, and write only in `docs/review/` and `docs/ideas/`.
+- **Pushing to `main` updates the site and the download**, so only the builder merges to `main`, after Mike's "go".
+- Review work lives in `docs/review/`: `QUEUE.md`, the builder's `brief-NN-<name>.md`, and reviewers' `report-NN-<name>.md` or `draft-NN-<name>.md`.
+- Ideas live in `docs/ideas/`: one file per idea, with the template and an index of every idea and its status in `docs/ideas/README.md`. Anyone may add one; the builder checks it and Mike decides.
+
+## Your Role
+
+Your prompt tells you your role. A reviewer follows REVIEWER.md. Only the Claude session Mike is building with is the builder and follows CLAUDE.md; every code change comes back to that session. With no role given, act as a reviewer.
