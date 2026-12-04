@@ -10,6 +10,8 @@
 
 - Reviewers (4 Dec 2026, from Workflow HQ): `REVIEWER.md`, `docs/review/` (empty queue and templates) and `docs/ideas/` set up as in Mike's other repos; roles in `AGENTS.md`, builder steps under Working with Reviewers in `CLAUDE.md`. The repo is now on the Workflow HQ page.
 
+- Website (4 Dec 2026): `index.html` replaces the README-rendered page, in the main site's style, with a direct download, install steps, How to Use cards with real screenshots (`site/screens/`, remade by `node tools/screens.js`) and What's New read from `CHANGELOG.md`.
+
 ## Open Work
 
 - Mike to confirm the site and the download work after Pages is turned on.
