@@ -7,6 +7,10 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.0.9 (2026-12-05)
+
+- On Rubrics, the rubric menu now has an MVP Rubrics group for Mike Poirier's built-in rubrics (MYP Sciences, DP Internal Assessment and every task rubric that comes with MVP Feedback), and a My Rubrics group for the ones you make or duplicate.
+
 ## 1.0.8 (2026-12-04)
 
 - On Rubrics, Feedback now folds into one slim bar above Clear, Copy and Insert, so it never covers the strands. The bar shows how many comments you picked, which strands, and the mark hint. Tap it to open the full list, and tap again to fold it.
