@@ -2,7 +2,7 @@
 
 If your prompt says you are the reviewer, follow REVIEWER.md instead and ignore the builder rules below.
 
-## Request From Workflow HQ (4 Dec 2026)
+## Request From Workflow HQ (5 Dec 2026)
 
 Mike asked, from Workflow HQ, for new reviewer work in this repo. **Builder only** (reviewers skip this section). On resume, before other work:
 
