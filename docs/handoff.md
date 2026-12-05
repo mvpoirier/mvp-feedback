@@ -16,6 +16,8 @@
 
 - Website (4 Dec 2026): `index.html` replaces the README-rendered page, in the main site's style, with a direct download, install steps, How to Use cards with real screenshots (`site/screens/`, remade by `node tools/screens.js`) and What's New read from `CHANGELOG.md`.
 
+- MVP Feedback 1.0.9 (2026-12-05): the Rubrics menu groups Mike's built-in rubrics as **MVP Rubrics** (grids named in `mvp_espanso.yaml`, and task rubrics whose `task.id` is in `task-rubrics.js`); copies and the teacher's own go under **My Rubrics**. No MVP badge (Mike's choice), and not in Espanso Helper. Mike's rule: every rubric he gives stays built in.
+
 ## Open Work
 
 - Mike to confirm the site and the download work after Pages is turned on.

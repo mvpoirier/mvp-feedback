@@ -608,12 +608,15 @@ function renderRubrics(){
   const crit = rub.crit;
   const mine = bank.comments.filter(c => c.programme === p.name && FB.yearOK(c, year));
 
-  const main = progs.filter(x => !x.task), tasks = progs.filter(x => x.task);
+  // MVP Rubrics: Mike Poirier's built-in rubrics; My Rubrics: the teacher's own, including copies of built-in ones
+  const ordered = list => [...list.filter(x => !x.task), ...list.filter(x => x.task)];
+  const mvp = ordered(progs.filter(isMVPRubric)), own = ordered(progs.filter(x => !isMVPRubric(x)));
+  const rubricOpt = x => opt(x.name, (x.task ? "📋 " : "") + x.name + (x.task && x.task.year ? " · " + x.task.year : ""), x.name === p.name);
   const menuBtn = h("button", {class: "icon big", title: "Duplicate, rename or delete this rubric", "aria-label": "Rubric options", onclick: e => rubricMenu(e, p)}, "⋯");
   box.append(h("div", {class: "r-row"},
     h("select", {class: "field", "aria-label": "Rubric", onchange: e => { rub.prog = e.target.value; rub.crit = null; render(); }},
-      main.length ? h("optgroup", {label: "Rubrics"}, main.map(x => opt(x.name, x.name, x.name === p.name))) : null,
-      tasks.length ? h("optgroup", {label: "Task Rubrics"}, tasks.map(x => opt(x.name, "📋 " + x.name + (x.task.year ? " · " + x.task.year : ""), x.name === p.name))) : null),
+      mvp.length ? h("optgroup", {label: "MVP Rubrics"}, mvp.map(rubricOpt)) : null,
+      own.length ? h("optgroup", {label: mvp.length ? "My Rubrics" : "Rubrics"}, own.map(rubricOpt)) : null),
     p.task ? (p.task.year ? h("span", {class: "r-year"}, p.task.year) : null) : yearSwitch(p), menuBtn));
   if (p.task) box.append(h("div", {class: "r-task muted"}, "📋 Task rubric" + (p.task.base ? ` from ${p.task.base}` : "") + ". Tap ✎ in Feedback to change a comment, or + to write one."));
   box.append(h("div", {class: "r-crits"}, crits.map(cr => {
@@ -1098,6 +1101,17 @@ function duplicateRubric(p){
       await save(); render(); toast(`Made “${n}” with ${plural(src.length, "comment")}.`);
     });
 }
+// Built-in rubrics (Mike Poirier's): the grids in mvp_espanso.yaml and the task rubrics in task-rubrics.js.
+// A copy made with Duplicate has no task id, so it counts as the teacher's own.
+let builtInNames = new Set();
+async function loadBuiltInNames(){
+  const b = await loadBuiltIn();
+  builtInNames = new Set(b && Array.isArray(b.programmes) ? b.programmes.map(x => x.name) : []);
+}
+function isMVPRubric(p){
+  if (p.task) return !!(p.task.id && Array.isArray(window.TASK_RUBRICS) && window.TASK_RUBRICS.some(t => t.id === p.task.id));
+  return builtInNames.has(p.name);
+}
 // Built-in task rubrics (task-rubrics.js) are added once to a bank; after that they're the teacher's to change.
 async function addBuiltInTasks(){
   if (!bank || !bank.comments.length || !Array.isArray(window.TASK_RUBRICS)) return;
@@ -1187,6 +1201,7 @@ setInterval(() => { if (tab === "setup" && !document.querySelector("#dlg[open]")
 (async () => {
   await loadState();
   seed = await loadSeed();
+  await loadBuiltInNames();
   changes = await loadChanges();
   // first run: start with the bank that came inside the download
   if ((!bank || !bank.comments.length && !bank.programmes.length) && seed){
