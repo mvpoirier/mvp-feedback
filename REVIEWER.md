@@ -6,13 +6,14 @@
 
 - **Never change product code, config or content**, even when the fix looks obvious. Describe the fix instead. Don't edit `extension/` (including Mike's bank `mvp_espanso.yaml`), `downloads/`, `tools/`, `.github/` or any other file outside `docs/review/` and `docs/ideas/`.
 - **Write only in `docs/review/`** (reports and the queue row) **and `docs/ideas/`** (ideas and mock-ups).
+- A brief whose Suggested reviewer is **Non-Claude preferred** checks Claude's own work (content it wrote, data it typed from memory, code it wrote). If you are a Claude model, take it only when Mike says so, and write "not independent" at the top of your report.
 - Never read, paste, store or ask for passwords, tokens, keys or access codes.
 
 ## How to Work
 
 1. Do the brief your prompt names. If you are told to continue with the queue, take the next **Open** brief in `docs/review/QUEUE.md` from the top. Skip a brief whose branch already exists on GitHub, because another reviewer has it.
 2. In `QUEUE.md`, change that row's status to **In progress (<your model name>)**. Work on the branch `review/NN-<topic>` (NN is the brief number).
-3. Save your result as the file the brief names (usually `docs/review/report-NN-<name>.md` or `draft-NN-<name>.md`), starting from `docs/review/report-template.md`. At the top, record your model name, your effort or thinking level, and exactly what you checked (files, pages, versions, devices).
+3. Save your result as the file the brief names (usually `docs/review/report-NN-<name>.md` or `draft-NN-<name>.md`), starting from `docs/review/TEMPLATE-report.md`. At the top, record your model name, your effort or thinking level, and exactly what you checked (files, pages, versions, devices).
 4. For every finding give:
    - **Evidence**: file and line, page and steps to reproduce, a screenshot description, or a source reference.
    - **Severity**: **Must fix**, **Should fix** or **Idea**.
@@ -31,6 +32,14 @@ You may suggest ideas on **any** brief, not only brainstorming ones: a feature, 
 - Small polish points that belong to a finding stay in your report as severity **Idea**; an idea file is for something worth deciding on its own.
 - Put idea files in the same pull request as your report. The builder checks them and Mike decides.
 
-## Effort
+## Effort and Setup
 
-Use the effort level in the queue row: **Medium** for proofreading and brainstorming, **High** for audits and design work, **Highest** only to re-check one disputed finding.
+Each queue row has an **Effort** level and a **Run with** suggestion picked for that task, one setup per tool family (for example "Neon High · Opus 5.5 Medium"). Use the setup for the tool you are in. If Run with is blank, use these defaults:
+
+| Effort | Typical tasks | Gemini (Antigravity) | Claude (Claude Code or a chat) |
+|---|---|---|---|
+| **Medium** | proofreading, brainstorming, idea lists, playtests | Neon, Medium | Sonnet 5.5, Medium |
+| **High** | audits (physics, data, content), code and security review, specs, design | Neon, High | Opus 5.5, High |
+| **Highest** | re-checking one disputed finding | Neon, Extra High | Opus 5.5, Max |
+
+If your tool names its settings differently, pick the nearest level. Record the model and level you actually used at the top of your report.
