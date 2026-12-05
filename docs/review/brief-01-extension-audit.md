@@ -35,7 +35,7 @@ Chrome on a desktop (a Mac is best for ⌘ shortcuts; say if you used something 
 
 ## Output
 
-`docs/review/report-01-extension-audit.md`, using `report-template.md`.
+`docs/review/report-01-extension-audit.md`, using `TEMPLATE-report.md`.
 
 ## Done When
 

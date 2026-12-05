@@ -29,7 +29,7 @@ A browser. Chrome with the unpacked extension helps for task 2 and 3.
 
 ## Output
 
-`docs/review/report-03-site-setup-proofread.md`, using `report-template.md`, with a table of Where / Current text / Suggested text / Why / Severity.
+`docs/review/report-03-site-setup-proofread.md`, using `TEMPLATE-report.md`, with a table of Where / Current text / Suggested text / Why / Severity.
 
 ## Done When
 

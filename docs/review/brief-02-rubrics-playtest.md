@@ -32,7 +32,7 @@ Chrome on a desktop with the unpacked extension, a test Google Doc to comment on
 
 ## Output
 
-`docs/review/report-02-rubrics-playtest.md`, using `report-template.md`. Ideas as files in `docs/ideas/`.
+`docs/review/report-02-rubrics-playtest.md`, using `TEMPLATE-report.md`. Ideas as files in `docs/ideas/`.
 
 ## Done When
 
