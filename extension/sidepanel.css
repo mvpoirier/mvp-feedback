@@ -161,7 +161,7 @@ dialog p{margin:0}
 .r-row .menu.pop{top:100%}
 .icon.big{font-size:18px;padding:0 6px}
 .r-year{border:1px solid var(--accent);color:var(--accent);border-radius:7px;padding:3px 8px;font-size:12px;font-weight:600;white-space:nowrap}
-.r-task{font-size:11.5px;margin:-4px 2px 8px}
+
 .r-l.none{border-style:dashed;opacity:.55;color:var(--muted)}
 .t-btns .btn.clear{flex:0 0 auto;padding:8px 12px}
 #pRubrics{position:relative}
@@ -181,3 +181,27 @@ dialog p{margin:0}
 .fb-item{display:flex;gap:4px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px}
 .fb-item:last-child{border-bottom:0}
 .fb-item span{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* ---------- classes, + Add Criterion and the shared rubric dialogs (rubric-tools.js) ---------- */
+.r-lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;width:44px;flex-shrink:0}
+.r-row + .r-row{margin-top:-4px}
+.r-addc{flex:0 0 32px;border:1.5px dashed var(--accent);color:var(--accent);background:none;border-radius:8px;font-weight:700;font-size:14px;line-height:1}
+.r-addc:hover{background:var(--accent-soft)}
+dialog.wide{width:min(94vw,560px)}
+.rt-cls{display:flex;flex-direction:column;gap:4px}
+.rt-choices{display:flex;flex-direction:column;gap:6px}
+.rt-choice{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-size:12.5px;cursor:pointer}
+.rt-choice:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.rt-choice.off{opacity:.45;cursor:default}
+.rt-choice input{margin-top:3px;accent-color:var(--accent)}
+.rt-choice small{display:block;color:var(--muted);font-size:11.5px;font-weight:400}
+.rt-choice select{margin-top:4px;width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.rt-chk{display:flex;gap:6px;flex-wrap:wrap}
+.rt-chk label{display:flex;gap:5px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-weight:600;color:var(--ink);cursor:pointer}
+.rt-chk label:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.rt-chk input{accent-color:var(--accent);margin:0}
+.rt-paste{min-height:110px;max-height:240px;overflow:auto;border:1.5px dashed var(--accent);border-radius:9px;padding:8px;font-size:11.5px;background:var(--bg)}
+.rt-paste:empty::before{content:attr(data-ph);color:var(--muted)}
+.rt-paste table{border-collapse:collapse;width:100%}
+.rt-paste th,.rt-paste td{border:1px solid var(--line);padding:3px 5px;text-align:left;vertical-align:top}
+.hint.warn{color:var(--danger)}

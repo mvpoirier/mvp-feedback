@@ -1,6 +1,8 @@
 # Handoff
 
-## Where Things Stand (2026-12-04)
+## Where Things Stand (2026-12-08)
+
+- MVP Feedback 1.1.0 (rubric creation and editing, Mike's decisions 8 Dec 2026): **classes** (course and year, such as Y9 Science; each task in one class, Duplicate to reuse) stored as `task.class` plus `bank.classes` for order; **task rubrics with several criteria**, each criterion may have its own columns in `programme.critLevels` (see `feedback-core.js`; `FB.levels(p, crit)`); **+ Add Criterion** (general comments for the task's year, blank marks 1–8, or from another task); **New Task Rubric**; a full-page **Rubric Editor** (`extension/editor.html`, `editor.js`); **Paste a Table** (Docs, Sheets, Word); **Share File** (a `kind: "rubric"` .json, always imported as a new task). Shared logic is in `extension/rubric-tools.js`. Espanso Helper gets none of this (Mike's choice); only its copies of `feedback-core.js` and `task-rubrics.js` were kept the same. Mike keeps sending PDFs, which are still added as built-in rubrics.
 
 - MVP Feedback 1.0.7 (PR #7, release v1.0.7): tabs go Rubrics, Comments, Setup (first open is Rubrics, then the last tab wins). Rubrics level buttons sit inline with each strand and never move; picked comments collect in a Feedback list (✎ edit, ✕ remove) grouped by criterion with a best-fit mark hint. The open rubric, criterion and picks are kept in `rubricState` until Clear or Insert; Clear has Undo.
 - MVP Feedback 1.0.8: Feedback folds into a slim bar (tap to open the list over the panel) so it never covers the strands; hovering a level shows its comment in a preview strip that flips to the top if it would cover the button.

@@ -1,5 +1,6 @@
 "use strict";
 /* Task rubrics that come built in: a rubric for one task, with a comment for each mark.
+ * "class" is the class (course and year) it is filed under in MVP Feedback's Rubrics tab.
  * Used by MVP Feedback and the Espanso Helper web app (github.com/mvpoirier/espanso-helper, which has its own copy; keep the two the same). Each is added once to a bank; after that the teacher edits,
  * duplicates or deletes it freely.
  * Y9 U2 Lab Design: Mike Poirier's task-specific clarifications for MYP 3 Criterion B (December 2024). */
@@ -10,6 +11,7 @@
   "name": "Y9 U2 Lab Design",
   "base": "MYP Sciences",
   "year": "MYP 3",
+  "class": "Y9 Science",
   "criterion": "B: Inquiring and designing",
   "levels": [
    "1",

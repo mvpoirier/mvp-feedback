@@ -4,6 +4,8 @@
  * A programme can have a grid ("rubric"):
  *   programme.levels  = ["1–2", "3–4", "5–6", "7–8"]          the columns
  *   programme.strands = {"B: Inquiring and designing": ["i", "ii", "iii", "iv"], ...}   the rows, per criterion
+ *   programme.critLevels = {"C: Processing and evaluating": ["1–2", ...]}   optional: a criterion's own columns
+ *                         (a task rubric can mix marks 1–8 for one criterion with bands for another)
  * A comment fills one cell of the grid with comment.strand and comment.level.
  * Comments without a strand or level are still usable: they show as a tick list.
  * A programme can also have years, such as programme.years = ["MYP 3", "MYP 5"], with a switch between them.
@@ -12,17 +14,23 @@
 (function(root){
   const FB = {};
 
-  FB.levels = p => (p && Array.isArray(p.levels)) ? p.levels.filter(Boolean) : [];
+  // the columns of a criterion: its own levels if it has some, otherwise the programme's
+  FB.levels = (p, crit) => {
+    if (!p) return [];
+    const own = crit && p.critLevels && Array.isArray(p.critLevels[crit]) && p.critLevels[crit].length ? p.critLevels[crit] : null;
+    const l = own || p.levels;
+    return Array.isArray(l) ? l.filter(Boolean) : [];
+  };
   FB.strands = (p, crit) => (p && p.strands && Array.isArray(p.strands[crit])) ? p.strands[crit].filter(Boolean) : [];
   FB.years = p => (p && Array.isArray(p.years)) ? p.years.filter(Boolean) : [];
   // the year switch's setting for a programme, or "" when it has no years
   FB.pickYear = (p, saved) => { const ys = FB.years(p); return ys.length ? (ys.includes(saved) ? saved : ys[ys.length - 1]) : ""; };
   FB.yearOK = (c, year) => !year || !c.year || c.year === year;
-  FB.hasGrid = p => FB.levels(p).length > 0 && (p.criteria || []).some(cr => FB.strands(p, cr).length > 0);
-  FB.gridCriteria = p => (p.criteria || []).filter(cr => FB.strands(p, cr).length > 0);
+  FB.hasGrid = p => !!p && (p.criteria || []).some(cr => FB.strands(p, cr).length > 0 && FB.levels(p, cr).length > 0);
+  FB.gridCriteria = p => (p.criteria || []).filter(cr => FB.strands(p, cr).length > 0 && FB.levels(p, cr).length > 0);
   FB.inCell = (c, p, crit, strand, level) => c.programme === p.name && c.criterion === crit && c.strand === strand && c.level === level;
   FB.isGridComment = (c, p) => !!(p && c.programme === p.name && c.strand && c.level &&
-    FB.strands(p, c.criterion).includes(c.strand) && FB.levels(p).includes(c.level));
+    FB.strands(p, c.criterion).includes(c.strand) && FB.levels(p, c.criterion).includes(c.level));
 
   /* ---------- codes such as "🔴 D1D🎨 - ..." (strand D1, level D) ---------- */
   const CODE = /^[^A-Za-z0-9]*([A-Z]\d{1,2})([A-Z])(?![a-z])/;
