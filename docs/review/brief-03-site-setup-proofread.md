@@ -8,13 +8,13 @@ Proofread every word a teacher reads about MVP Feedback: the website, the README
 
 - `index.html`, `site/page.css`, `site/page.js` and `site/screens/` (the website, https://mvpoirier.github.io/mvp-feedback/).
 - `README.md`, `CHANGELOG.md`.
-- `extension/sidepanel.html`, `extension/sidepanel.js` (all visible strings, tooltips, messages and toasts).
+- `extension/sidepanel.html`, `extension/sidepanel.js`, `extension/editor.html`, `extension/editor.js` (all visible strings, tooltips, messages and toasts).
 - Rules in `AGENTS.md`: Title Case for headings and buttons, plain language, any credit to Mike Poirier links to https://mvpoirier.github.io/.
 
 ## Tasks
 
 1. List every heading, button, label, tooltip and message that is not in Title Case (headings and buttons) or is unclear to a non-programmer.
-2. Check every claim on the site and in the README against what the extension does now (version 1.0.8): tabs, install and update steps, sites it works on, privacy.
+2. Check every claim on the site and in the README against what the extension does now (version 1.1.0): tabs, install and update steps, sites it works on, privacy.
 3. Check the screenshots in `site/screens/` still match the current panel.
 4. Check spelling is consistent (UK: favourites, programmes, organise) and names are used the same way everywhere (MVP Feedback, Espanso Helper, Setup, Rubrics).
 5. Check every link works and every credit to Mike Poirier links to https://mvpoirier.github.io/.
