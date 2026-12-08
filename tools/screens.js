@@ -63,8 +63,11 @@ const stub = `(() => {
     // Rubrics: open the built-in task rubric and turn on three strand levels so the Feedback list shows
     await page.click('#tabRubrics');
     await page.waitForTimeout(500);
-    const task = await page.$$eval('#rubrics select option', o => (o.find(x => /Lab Design/.test(x.value)) || {}).value);
-    if (task) { await page.selectOption('#rubrics select', task); await page.waitForTimeout(300); }
+    // pick the class that holds the built-in task rubric, then the task itself
+    const cls = await page.$$eval('#rubrics select[aria-label=Class] option', o => (o.find(x => /Y9/.test(x.value)) || {}).value);
+    if (cls) { await page.selectOption('#rubrics select[aria-label=Class]', cls); await page.waitForTimeout(300); }
+    const task = await page.$$eval('#rubrics select[aria-label=Rubric] option', o => (o.find(x => /Lab Design/.test(x.value)) || {}).value);
+    if (task) { await page.selectOption('#rubrics select[aria-label=Rubric]', task); await page.waitForTimeout(300); }
     const levels = page.locator('.r-lv button');
     for (const i of task ? [4, 11, 21] : [1, 6]) if (i < await levels.count()) { await levels.nth(i).click(); await page.waitForTimeout(200); }
     await shot('rubrics');
@@ -72,9 +75,19 @@ const stub = `(() => {
     await page.click('#tabSetup');
     await page.waitForTimeout(500);
     await shot('setup');
+
+    // Rubric Editor: the same bank in the full-page editor, on the built-in task rubric
+    const bank = await page.evaluate(() => JSON.stringify(bank));
+    const ed = await ctx.newPage();
+    await ed.setViewportSize({ width: 1280, height: 800 });
+    ed.on('pageerror', e => console.log('Editor page error:', e.message));
+    await ed.addInitScript(stub.replace('const store = {};', 'const store = {bank: ' + bank + '};'));
+    await ed.goto(base + '/editor.html#' + encodeURIComponent(task || ''));
+    await ed.waitForTimeout(800);
+    await ed.screenshot({ path: path.join(out, `editor-${scheme}.jpg`), type: 'jpeg', quality: 82 });
     await ctx.close();
   }
   await browser.close();
   server.close();
-  console.log('Saved 6 screenshots to site/screens/ (version ' + version + ')');
+  console.log('Saved 8 screenshots to site/screens/ (version ' + version + ')');
 })();

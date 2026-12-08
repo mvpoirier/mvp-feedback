@@ -7,6 +7,16 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.1.0 (2026-12-08)
+
+- Classes: on Rubrics, pick a Class (such as Y9 Science), then a Task. Y9 U2 Lab Design is in Y9 Science. General rubrics such as MYP Sciences and DP Internal Assessment are under Rubric Library.
+- Tasks can have more than one criterion. Tap + beside the criterion buttons to add one, such as Criterion C to Y9 U2 Lab Design: copy the general MYP 3 or MYP 5 comments, start blank with marks 1 to 8, or copy it from another task.
+- Each criterion keeps its own marks, so Criterion B can use marks 1 to 8 while Criterion C uses 1–2 to 7–8.
+- New Task Rubric (in the ⋯ menu): give it a name and a class, pick what it's based on and which criteria it has.
+- New Rubric Editor: a full page with your classes down the side. Click any cell to write or change its comment, add, rename, move or remove strands, change a criterion's marks, and rename, duplicate or delete tasks and classes. Open it from the ⋯ menu or Setup.
+- Paste a Table: copy a rubric table from Google Docs, Sheets or Word and paste it in as a new task or as a criterion.
+- Share File: save a task rubric as a file for a colleague. They add it with Setup → Import File, and it always comes in as a new task.
+
 ## 1.0.9 (2026-12-05)
 
 - On Rubrics, the rubric menu now has an MVP Rubrics group for Mike Poirier's built-in rubrics (MYP Sciences, DP Internal Assessment and every task rubric that comes with MVP Feedback), and a My Rubrics group for the ones you make or duplicate.

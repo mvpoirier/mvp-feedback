@@ -75,7 +75,10 @@
 .mf-tag { font-family: var(--mono); font-size: .7rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; }
 .mf-feat p { margin: 8px 0 10px; }
 .mf-feat .feats strong { color: var(--ink); }
-@media (max-width: 640px) { .mf-feat { grid-template-columns: 1fr; } .mf-shot { height: 240px; max-width: 240px; } }
+.mf-wide { grid-template-columns: 1fr; }
+.mf-wide .mf-shot { height: auto; }
+.mf-wide .mf-shot img { width: 100%; height: auto; display: block; }
+@media (max-width: 640px) { .mf-feat { grid-template-columns: 1fr; } .mf-shot { height: 240px; max-width: 240px; } .mf-wide .mf-shot { height: auto; max-width: none; } }
 
 .mf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 720px) { .mf-two { grid-template-columns: 1fr; } }

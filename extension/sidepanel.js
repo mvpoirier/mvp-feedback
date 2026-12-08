@@ -88,7 +88,16 @@ function cleanProgramme(p){
   const out = {name: String(p.name || "").trim(), criteria: (p.criteria || []).map(String).filter(Boolean)};
   if (Array.isArray(p.levels) && p.levels.length) out.levels = p.levels.map(String);
   if (Array.isArray(p.years) && p.years.length) out.years = p.years.map(String);
-  if (p.task && typeof p.task === "object") out.task = {base: String(p.task.base || ""), year: String(p.task.year || ""), id: p.task.id ? String(p.task.id) : undefined};
+  if (p.task && typeof p.task === "object"){
+    out.task = {base: String(p.task.base || ""), year: String(p.task.year || "")};
+    if (p.task.class) out.task.class = String(p.task.class);
+    if (p.task.id) out.task.id = String(p.task.id);
+  }
+  if (p.critLevels && typeof p.critLevels === "object"){   // a criterion's own columns (see feedback-core.js)
+    const cl = {};
+    for (const [k, v] of Object.entries(p.critLevels)) if (Array.isArray(v) && v.length) cl[k] = v.map(String);
+    if (Object.keys(cl).length) out.critLevels = cl;
+  }
   if (p.strands && typeof p.strands === "object"){
     out.strands = {};
     for (const [k, v] of Object.entries(p.strands)) if (Array.isArray(v)) out.strands[k] = v.map(String);
@@ -116,10 +125,12 @@ function normalise(b){
     programmes: (b.programmes || []).map(cleanProgramme).filter(p => p.name),
     comments: (b.comments || []).map(cleanComment).filter(c => c.replace.trim()),
     favOrder: Array.isArray(b.favOrder) ? b.favOrder.map(String) : [],
+    classes: Array.isArray(b.classes) ? [...new Set(b.classes.map(String).filter(Boolean))] : [],
     updatedAt: b.updatedAt || Date.now(), source: b.source || "", name: b.name || ""
   };
   const seen = new Set();
   out.programmes = out.programmes.filter(p => !seen.has(p.name) && seen.add(p.name));
+  for (const p of out.programmes) if (p.task && p.task.class && !out.classes.includes(p.task.class)) out.classes.push(p.task.class);
   const ids = new Set();
   for (const c of out.comments){
     if (ids.has(c.id)) c.id = uid();
@@ -420,7 +431,7 @@ function openEdit(c, presetProg, preset){
   const fill = () => {
     const p = progByName(prog.value);
     crit.replaceChildren(opt("", "(none)"), ...p.criteria.map(x => opt(x, x, x === (crit.value || cur.criterion))));
-    const ss = FB.strands(p, crit.value), ls = FB.levels(p);
+    const ss = FB.strands(p, crit.value), ls = FB.levels(p, crit.value);
     gridRow.hidden = note.hidden = !(ss.length && ls.length);
     strand.replaceChildren(opt("", "(none)"), ...ss.map(s => opt(s, FB.rowLabel(crit.value, s), s === cur.strand)));
     level.replaceChildren(opt("", "(none)"), ...ls.map(l => opt(l, l, l === cur.level)));
@@ -496,11 +507,12 @@ function openGroup(p){
         if (renamed[c.criterion]) c.criterion = renamed[c.criterion];
         else if (c.criterion && !list.includes(c.criterion)){ c.criterion = ""; delete c.strand; delete c.level; }
       }
-      if (p.strands){
+      for (const key of ["strands", "critLevels"]) if (p[key]){
         const s = {};
-        for (const [k, v] of Object.entries(p.strands)){ const k2 = renamed[k] || k; if (list.includes(k2)) s[k2] = v; }
-        p.strands = s;
+        for (const [k, v] of Object.entries(p[key])){ const k2 = renamed[k] || k; if (list.includes(k2)) s[k2] = v; }
+        p[key] = s;
       }
+      if (p.critLevels && !Object.keys(p.critLevels).length) delete p.critLevels;
       p.name = n; p.criteria = list;
       if (old !== n){
         if (old in collapsed){ collapsed = Object.assign({}, collapsed, {[n]: collapsed[old]}); delete collapsed[old]; }
@@ -597,8 +609,10 @@ function renderRubrics(){
   const box = $("#rubrics"); box.replaceChildren();
   const progs = bank ? bank.programmes.filter(FB.hasGrid) : [];
   if (!progs.length){
-    box.append(h("div", {class: "empty"}, h("p", null, "No rubric grids yet."),
-      h("p", null, "Set one up under ", h("b", null, "Setup → Rubric Grids"), ", then give comments a strand and level when you add or edit them.")));
+    box.append(h("div", {class: "empty"}, h("p", null, "No rubrics yet."),
+      h("p", null, h("button", {class: "btn primary", disabled: !bank, onclick: () => newTask()}, "New Task Rubric"), " ",
+        h("button", {class: "btn", disabled: !bank, onclick: () => pasteTable(null)}, "Paste a Table")),
+      h("p", {class: "hint"}, "Or set up a grid for a group under Setup → Rubric Grids, then give comments a strand and level.")));
     renderTray(); return;
   }
   if (!progs.some(p => p.name === rub.prog)) rub.prog = progs[0].name;
@@ -608,24 +622,31 @@ function renderRubrics(){
   const crit = rub.crit;
   const mine = bank.comments.filter(c => c.programme === p.name && FB.yearOK(c, year));
 
+  // Class, then the task: classes (course and year) hold task rubrics; the Rubric Library holds general rubrics such as MYP Sciences
+  const here = p.task ? RT.classOf(p) : RT.LIBRARY;
+  const inClass = cls => cls === RT.LIBRARY ? progs.filter(x => !x.task) : progs.filter(x => x.task && RT.classOf(x) === cls);
+  const classList = [...RT.classes(bank).filter(c => inClass(c).length), ...(inClass(RT.NOCLASS).length ? [RT.NOCLASS] : []), ...(inClass(RT.LIBRARY).length ? [RT.LIBRARY] : [])];
+  const clsLabel = c => c === RT.LIBRARY ? "📚 Rubric Library" : c ? "🏫 " + c : "🏫 (No Class)";
   // MVP Rubrics: Mike Poirier's built-in rubrics; My Rubrics: the teacher's own, including copies of built-in ones
-  const ordered = list => [...list.filter(x => !x.task), ...list.filter(x => x.task)];
-  const mvp = ordered(progs.filter(isMVPRubric)), own = ordered(progs.filter(x => !isMVPRubric(x)));
+  const items = inClass(here);
+  const mvp = items.filter(isMVPRubric), own = items.filter(x => !isMVPRubric(x));
   const rubricOpt = x => opt(x.name, (x.task ? "📋 " : "") + x.name + (x.task && x.task.year ? " · " + x.task.year : ""), x.name === p.name);
-  const menuBtn = h("button", {class: "icon big", title: "Duplicate, rename or delete this rubric", "aria-label": "Rubric options", onclick: e => rubricMenu(e, p)}, "⋯");
-  box.append(h("div", {class: "r-row"},
+  const menuBtn = h("button", {class: "icon big", title: "Edit, add, duplicate, share or delete", "aria-label": "Rubric options", onclick: e => rubricMenu(e, p)}, "⋯");
+  box.append(h("div", {class: "r-row"}, h("span", {class: "r-lbl"}, "Class"),
+    h("select", {class: "field", "aria-label": "Class", onchange: e => { const list = inClass(e.target.value); if (list.length){ rub.prog = list[0].name; rub.crit = null; } render(); }},
+      classList.map(c => opt(c, clsLabel(c), c === here))),
+    p.task ? (p.task.year ? h("span", {class: "r-year"}, p.task.year) : null) : yearSwitch(p)));
+  box.append(h("div", {class: "r-row"}, h("span", {class: "r-lbl"}, here === RT.LIBRARY ? "Rubric" : "Task"),
     h("select", {class: "field", "aria-label": "Rubric", onchange: e => { rub.prog = e.target.value; rub.crit = null; render(); }},
-      mvp.length ? h("optgroup", {label: "MVP Rubrics"}, mvp.map(rubricOpt)) : null,
-      own.length ? h("optgroup", {label: mvp.length ? "My Rubrics" : "Rubrics"}, own.map(rubricOpt)) : null),
-    p.task ? (p.task.year ? h("span", {class: "r-year"}, p.task.year) : null) : yearSwitch(p), menuBtn));
-  if (p.task) box.append(h("div", {class: "r-task muted"}, "📋 Task rubric" + (p.task.base ? ` from ${p.task.base}` : "") + ". Tap ✎ in Feedback to change a comment, or + to write one."));
+      mvp.length && own.length ? [h("optgroup", {label: "MVP Rubrics"}, mvp.map(rubricOpt)), h("optgroup", {label: "My Rubrics"}, own.map(rubricOpt))] : items.map(rubricOpt)),
+    menuBtn));
   box.append(h("div", {class: "r-crits"}, crits.map(cr => {
     const n = [...picks.keys()].filter(k => k.startsWith(pickKey(p.name, cr, ""))).length;
     return h("button", {class: "r-crit" + (cr === crit ? " on" : ""), title: cr, onclick: () => { rub.crit = cr; render(); }},
       FB.critShort(cr), n ? h("i", null, n) : null);
-  })));
-  box.append(h("div", {class: "r-crit-name muted"}, crit));
-  const levels = FB.levels(p);
+  }), p.task ? h("button", {class: "r-addc", title: "Add a criterion to this task", "aria-label": "Add a criterion", onclick: () => addCriterion(p)}, "+") : null));
+  box.append(h("div", {class: "r-crit-name muted"}, crit, p.task && p.task.base ? ` · ${p.task.base}` : ""));
+  const levels = FB.levels(p, crit);
   for (const s of FB.strands(p, crit)){
     const k = pickKey(p.name, crit, s);
     const pickedId = picks.get(k), picked = pickedId && byId(pickedId);
@@ -658,7 +679,7 @@ function rubricText(){ return rubricPicks().map(c => c.replace.trim()).join("\n\
 function critTitle(crit){ const L = FB.letter(crit); return L ? "Criterion " + L : crit; }
 // A best-fit hint: the average position of the chosen strand levels in this rubric's level list. The teacher decides the mark.
 function suggestedLevel(p, chosen){
-  const levels = FB.levels(p);
+  const levels = FB.levels(p, chosen.length ? chosen[0].criterion : "");
   const at = chosen.map(c => levels.indexOf(c.level)).filter(i => i >= 0);
   if (at.length < 2) return "";
   return levels[Math.round(at.reduce((x, y) => x + y, 0) / at.length)];
@@ -768,11 +789,12 @@ function renderSetup(){
       h("button", {class: "btn", disabled: !nC, onclick: exportYaml}, "Export for Espanso (.yml)")),
     h("p", {class: "hint"}, "The backup keeps everything: groups, order, stars and rubric grids. The .yml opens in Espanso and in the Espanso Helper web app. Comments without a shortcut get one like \\mvp1 so Espanso can load them.")));
   box.append(card2("📥 Import",
-    h("p", {class: "muted"}, "From an MVP Feedback backup, an Espanso .yml, or a file exported by the Espanso Helper web app. You choose Merge or Replace next."),
+    h("p", {class: "muted"}, "From an MVP Feedback backup, an Espanso .yml, or a file exported by the Espanso Helper web app (you choose Merge or Replace next). A task rubric a colleague shared is added as a new task."),
     h("p", null, h("button", {class: "btn", onclick: () => $("#file").click()}, "Import File…"))));
-  const grids = bank ? bank.programmes : [];
+  const grids = bank ? bank.programmes.filter(p => !p.task) : [];   // task rubrics are edited in the Rubric Editor
   box.append(card2("📝 Rubric Grids",
-    h("p", {class: "muted"}, "A grid gives a group strands (rows) and levels (columns) for the Rubrics tab."),
+    h("p", {class: "muted"}, "A grid gives a group strands (rows) and levels (columns) for the Rubrics tab. To build or change task rubrics and classes, use the Rubric Editor."),
+    h("p", null, h("button", {class: "btn primary", disabled: !bank, onclick: () => openEditor(null)}, "Open the Rubric Editor")),
     grids.length ? h("ul", {class: "glist"}, grids.map(p => h("li", null,
       h("span", null, p.name, h("span", {class: "muted"}, FB.hasGrid(p) ? ` · ${FB.gridCriteria(p).length} criteria, levels ${FB.levels(p).join(" ")}` : " · no grid")),
       h("button", {class: "btn small", onclick: () => openGrid(p)}, FB.hasGrid(p) ? "Edit" : "Add")))) : h("p", {class: "hint"}, "Add a group first.")));
@@ -831,7 +853,7 @@ function download(name, text, type){
 }
 function exportBackup(){
   const data = {app: "MVP Feedback", v: 1, exportedAt: new Date().toISOString(),
-    bank: {programmes: bank.programmes, comments: bank.comments, favOrder: bank.favOrder}};
+    bank: {programmes: bank.programmes, comments: bank.comments, favOrder: bank.favOrder, classes: bank.classes || []}};
   download(`MVP Feedback Backup ${today()}.json`, JSON.stringify(data, null, 1), "application/json");
   toast("Backup saved to your Downloads folder.");
 }
@@ -922,13 +944,16 @@ function parseFile(text, name){
     let d; try { d = JSON.parse(text); } catch(e){ throw new Error("This .json file couldn't be read."); }
     const b = d && d.bank && Array.isArray(d.bank.comments) ? d.bank : d;
     if (!b || !Array.isArray(b.comments)) throw new Error("This .json file isn't an MVP Feedback backup.");
-    return {programmes: b.programmes || [], comments: b.comments, favOrder: b.favOrder || [], name};
+    return {programmes: b.programmes || [], comments: b.comments, favOrder: b.favOrder || [], classes: b.classes || [], name};
   }
   return parseEspanso(text, name);
 }
 async function importFile(file){
   let incoming;
-  try { incoming = parseFile(await file.text(), file.name); }
+  const text = await file.text();
+  // a task rubric shared by a colleague (Share File): always added as a new task, nothing of yours changes
+  try { const d = JSON.parse(text); if (RT.isShared(d)){ await importShared(d); return; } } catch(e){}
+  try { incoming = parseFile(text, file.name); }
   catch(e){ toast("Couldn't import: " + e.message, null, true); return; }
   const n = incoming.comments.filter(c => String(c.replace || "").trim()).length;
   if (!bank || !bank.comments.length){ await replaceWith(incoming, file.name); return; }
@@ -939,9 +964,19 @@ async function importFile(file){
     [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Replace All", "replace"), btn("Merge (Keep Mine)", "merge", "primary")],
     async which => { if (which === "merge") await mergeIn(incoming); else await replaceWith(incoming, file.name); });
 }
+async function importShared(d){
+  if (!bank) bank = normalise({});
+  remember();
+  const p = RT.addShared(bank, d);
+  bank = normalise(bank);
+  rub.prog = p.name; rub.crit = null;
+  await save(); showTab("rubrics");
+  toast(`Added the task rubric “${p.name}”${RT.classOf(p) ? " to " + RT.classOf(p) : ""}.`, {label: "Undo", run: undoLast});
+}
 async function mergeIn(incoming){
   remember();
   const inc = normalise(incoming);
+  for (const c of inc.classes) if (!bank.classes.includes(c)) bank.classes.push(c);
   for (const ip of inc.programmes){
     const lp = progByName(ip.name);
     if (!lp){ bank.programmes.push(ip); continue; }
@@ -949,6 +984,8 @@ async function mergeIn(incoming){
     if (!FB.hasGrid(lp) && FB.hasGrid(ip)){ lp.levels = ip.levels; lp.strands = ip.strands; }
     else if (FB.hasGrid(lp) && ip.strands) for (const [k, v] of Object.entries(ip.strands)) if (!lp.strands[k]) lp.strands[k] = v;
     if (!FB.years(lp).length && FB.years(ip).length) lp.years = ip.years;
+    if (ip.critLevels) lp.critLevels = Object.assign({}, ip.critLevels, lp.critLevels || {});
+    if (lp.task && ip.task && !lp.task.class && ip.task.class) lp.task.class = ip.task.class;
   }
   const have = new Set(bank.comments.map(c => textKey(c.replace)));
   let added = 0;
@@ -1067,38 +1104,69 @@ function openGrid(p){
     });
 }
 
-/* ---------- task rubrics ---------- */
+/* ---------- task rubrics and classes ---------- */
+function openEditor(p){
+  chrome.tabs.create({url: chrome.runtime.getURL("editor.html") + (p ? "#" + encodeURIComponent(p.name) : "")});
+}
 function rubricMenu(e, p){
   e.stopPropagation(); closeMenus();
+  const item = (label, run, cls) => h("button", {class: cls || null, onclick: () => { closeMenus(); run(); }}, label);
   const m = h("div", {class: "menu pop"},
-    h("button", {onclick: () => { closeMenus(); duplicateRubric(p); }}, p.task ? "Duplicate for a New Task…" : "Make a Task Rubric From This…"),
-    h("button", {onclick: () => { closeMenus(); openGrid(p); }}, "Edit Rows and Columns"),
-    p.task ? h("button", {onclick: () => { closeMenus(); openGroup(p); }}, "Rename") : null,
-    p.task ? h("button", {class: "danger", onclick: () => { closeMenus(); deleteGroup(p, bank.comments.filter(c => c.programme === p.name).length); }}, "Delete Task Rubric") : null);
+    item("Open the Rubric Editor", () => openEditor(p)),
+    p.task ? item("Add a Criterion…", () => addCriterion(p)) : null,
+    item(p.task ? "New Task Rubric…" : "New Task Rubric From This…", () => newTask(p.task ? {cls: RT.classOf(p), base: p.task.base, year: p.task.year} : {base: p.name, year: yearFor(p)})),
+    p.task ? item("Duplicate…", () => duplicateRubric(p)) : null,
+    item("Paste a Table…", () => pasteTable(p.task ? p : null)),
+    p.task ? item("Share File", () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import File."); }) : null,
+    p.task ? null : item("Edit Rows and Columns", () => openGrid(p)),
+    p.task ? item("Delete Task Rubric", () => deleteGroup(p, bank.comments.filter(c => c.programme === p.name).length), "danger") : null);
   e.currentTarget.closest(".r-row").append(m);
 }
+// The dialogs come from rubric-tools.js (shared with the Rubric Editor). A snapshot is kept first, so Undo works.
+function addCriterion(p){
+  remember();
+  RT.addCriterionDialog(bank, p, async (cr, n) => {
+    rub.prog = p.name; rub.crit = cr;
+    await save(); render();
+    toast(n ? `Added ${FB.critShort(cr)} with ${plural(n, "comment")}.` : `Added ${FB.critShort(cr)}. Tap a + to write its comments, or use the Rubric Editor.`, {label: "Undo", run: undoLast});
+  }, toast);
+}
+function newTask(preset){
+  if (!bank) return;
+  remember();
+  RT.newTaskDialog(bank, preset || {}, async (p2, n) => {
+    rub.prog = p2.name; rub.crit = null;
+    await save(); render();
+    toast(`Made “${p2.name}”${n ? " with " + plural(n, "comment") : ""}.`, {label: "Undo", run: undoLast});
+  }, toast);
+}
+function pasteTable(p){
+  if (!bank) return;
+  remember();
+  RT.pasteDialog(bank, p, async (p2, cr, n) => {
+    rub.prog = p2.name; rub.crit = cr;
+    await save(); render();
+    toast(`Added ${plural(n, "comment")} from the table.`, {label: "Undo", run: undoLast});
+  }, toast);
+}
 function duplicateRubric(p){
-  const base = p.task ? p.task.base : p.name;
-  const name = h("input", {type: "text", required: true, value: p.task ? "" : "", placeholder: "For example: Y9 U4 Lab Design"});
-  const ys = FB.years(progByName(base) || p);
-  const year = h("select", null, opt("", "(none)"), ys.map(y => opt(y, y, y === (p.task ? p.task.year : yearFor(p)))));
-  openDialog(p.task ? "Duplicate for a New Task" : "New Task Rubric", [
-    h("p", {class: "hint"}, `Copies “${p.name}”${p.task ? "" : " (the year shown)"} with all its comments, ready to adjust for another task.`),
-    field("Task name", name), ys.length ? field("Year", year) : null],
-    [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Duplicate", "ok", "primary")],
-    async () => {
+  const name = h("input", {type: "text", required: true, value: "", placeholder: "For example: Y9 U4 Lab Design"});
+  const cls = RT.classPicker(bank, RT.classOf(p));
+  RT.dialog("Duplicate for a New Task", [
+    h("p", {class: "hint"}, `Copies “${p.name}” with all its criteria and comments, ready to change for another task or class.`),
+    RT.field("Task name", name), RT.field("Class", cls)], "Duplicate", async () => {
       const n = name.value.trim();
       if (!n){ toast("Give the task a name.", null, true); return true; }
       if (bank.programmes.some(x => x.name === n)){ toast("There's already a rubric or group with that name.", null, true); return true; }
+      remember();
       const copy = JSON.parse(JSON.stringify(p));
       copy.name = n; delete copy.years;
-      copy.task = {base, year: ys.length ? year.value : ""};
-      const yr = copy.task.year;
-      const src = bank.comments.filter(c => c.programme === p.name && FB.isGridComment(c, p) && (p.task || FB.yearOK(c, yr)));
+      copy.task = {base: p.task.base, year: p.task.year, class: RT.addClass(bank, cls.value())};   // no id: a copy is the teacher's own
+      const src = bank.comments.filter(c => c.programme === p.name && FB.isGridComment(c, p));
       bank.programmes.splice(bank.programmes.indexOf(p) + 1, 0, copy);
       for (const c of src){ const d = JSON.parse(JSON.stringify(c)); d.id = uid(); d.programme = n; d.triggers = []; delete d.fav; delete d.year; bank.comments.push(d); }
       rub.prog = n; rub.crit = null;
-      await save(); render(); toast(`Made “${n}” with ${plural(src.length, "comment")}.`);
+      await save(); render(); toast(`Made “${n}” with ${plural(src.length, "comment")}.`, {label: "Undo", run: undoLast});
     });
 }
 // Built-in rubrics (Mike Poirier's): the grids in mvp_espanso.yaml and the task rubrics in task-rubrics.js.
@@ -1121,11 +1189,21 @@ async function addBuiltInTasks(){
     if (done.has(t.id)) continue;
     done.add(t.id);
     if (bank.programmes.some(p => p.name === t.name || (p.task && p.task.id === t.id))) continue;
-    bank.programmes.push({name: t.name, criteria: [t.criterion], levels: [...t.levels], strands: {[t.criterion]: [...t.strands]}, task: {base: t.base, year: t.year, id: t.id}});
+    bank.programmes.push({name: t.name, criteria: [t.criterion], levels: [...t.levels], strands: {[t.criterion]: [...t.strands]}, task: {base: t.base, year: t.year, class: t.class || "", id: t.id}});
+    if (t.class && !bank.classes.includes(t.class)) bank.classes.push(t.class);
     for (const c of t.comments) bank.comments.push(cleanComment({triggers: [c.trigger], replace: c.text, programme: t.name, criterion: t.criterion, strand: c.strand, level: c.level}));
     changed = true;
   }
   await chrome.storage.local.set({tasksAdded: [...done]});
+  // 1.1.0: built-in task rubrics added before classes existed go into their class once
+  const {classesFiled} = await chrome.storage.local.get("classesFiled");
+  if (!classesFiled){
+    for (const p of bank.programmes){
+      const t = p.task && p.task.id && window.TASK_RUBRICS.find(x => x.id === p.task.id);
+      if (t && t.class && !p.task.class){ p.task.class = t.class; if (!bank.classes.includes(t.class)) bank.classes.push(t.class); changed = true; }
+    }
+    await chrome.storage.local.set({classesFiled: true});
+  }
   if (changed) await save();
 }
 
@@ -1173,7 +1251,7 @@ chrome.storage.onChanged.addListener(async (ch, area) => {
   if (Object.keys(ch).every(k => k === "lastTab" || k === "rubricState")) return;   // only the open tab or rubric picks were saved
   // another MVP Feedback window changed something
   if (ch.bank && ch.bank.newValue && bank && ch.bank.newValue.updatedAt === bank.updatedAt) return;
-  if (document.querySelector("#dlg[open]") || drag) return;
+  if (document.querySelector("dialog[open]") || drag) return;
   await loadState(); render();
 });
 
@@ -1196,7 +1274,7 @@ $("#addBtn").addEventListener("click", e => { e.stopPropagation(); const m = $("
 $("#addComment").addEventListener("click", () => { closeMenus(); openEdit(null); });
 $("#addGroup").addEventListener("click", () => { closeMenus(); if (!bank) bank = normalise({}); openGroup(null); });
 $("#file").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importFile(f); });
-setInterval(() => { if (tab === "setup" && !document.querySelector("#dlg[open]")) renderSetup(); }, 60000);
+setInterval(() => { if (tab === "setup" && !document.querySelector("dialog[open]")) renderSetup(); }, 60000);
 
 (async () => {
   await loadState();

@@ -1,0 +1,47 @@
+/* The full-page Rubric Editor. Colours and buttons come from sidepanel.css. */
+body.ed{height:auto;min-height:100vh;overflow:auto;flex-direction:row;background:var(--bg);font-size:13.5px}
+.side{width:260px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line);padding:14px 12px 20px;display:flex;flex-direction:column;gap:1px;position:sticky;top:0;height:100vh;overflow:auto}
+.side .title{margin-bottom:8px}
+.side h5{margin:14px 6px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.side .cls{display:flex;align-items:center;gap:4px;font-weight:700;padding:5px 6px;border-radius:7px}
+.side .cls span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side .cls .icon{opacity:0}
+.side .cls:hover .icon,.side .cls .icon:focus-visible{opacity:1}
+.side .it{display:block;width:100%;text-align:left;border:0;background:none;padding:5px 8px 5px 24px;border-radius:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .it.lib{padding-left:8px}
+.side .it:hover{background:var(--chip)}
+.side .it.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.side .add{border:0;background:none;color:var(--accent);text-align:left;padding:4px 8px 4px 24px;font-size:12.5px;border-radius:7px}
+.side .add.top{padding-left:8px}
+.side .add:hover{background:var(--accent-soft)}
+.side .foot{margin-top:auto;padding:14px 6px 0;font-size:11.5px}
+.main{flex:1;min-width:0;padding:20px 26px 40px;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top .name{font-size:20px;font-weight:700;border:1px solid transparent;background:none;border-radius:8px;padding:2px 6px;min-width:200px;max-width:460px}
+.top .name:hover,.top .name:focus{border-color:var(--line);background:var(--panel)}
+.top select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.top .sp{flex:1}
+.ctabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ctab{border:1px solid var(--line);border-radius:9px;padding:7px 13px;font-weight:600;background:var(--panel)}
+.ctab small{font-weight:400;color:var(--muted)}
+.ctab.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.dash{border-style:dashed !important;border-color:var(--accent) !important;color:var(--accent)}
+.ctools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctools .cname{flex:1;min-width:220px;max-width:420px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.grid{border-collapse:separate;border-spacing:0;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;table-layout:fixed}
+.grid th,.grid td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0;vertical-align:top;text-align:left}
+.grid tr:last-child td{border-bottom:0}
+.grid th:last-child,.grid td:last-child{border-right:0}
+.grid thead th{background:var(--accent-soft);font-size:12.5px;padding:8px}
+.grid .sh{width:96px;background:var(--bg);padding:8px;font-weight:700}
+.grid .sh .acts{display:flex;gap:2px;margin-top:4px;opacity:.15}
+.grid tr:hover .sh .acts,.grid .sh .acts:focus-within{opacity:1}
+.grid textarea{display:block;width:100%;border:0;background:transparent;resize:none;padding:8px;font:inherit;font-size:12.5px;line-height:1.45;color:var(--ink);overflow:hidden;min-height:64px}
+.grid textarea + textarea{border-top:1px dashed var(--line)}
+.grid textarea:focus{outline:2px solid var(--accent);outline-offset:-2px;background:var(--fav-soft)}
+.grid textarea.empty::placeholder{color:var(--muted);font-style:italic}
+.note{font-size:12px}
+.empty-main{margin:80px auto;max-width:460px;text-align:center}
+.yr{margin-left:4px}
+body.ed .toast{left:50%;right:auto;transform:translate(-50%,6px);max-width:520px}
+body.ed .toast.show{transform:translate(-50%,0)}
