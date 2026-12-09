@@ -7,6 +7,14 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.2.0 (2026-12-10)
+
+- Mark from the keyboard on Rubrics: press a number to pick that level on the highlighted strand (5 picks mark 5, or the band 5–6), and it moves on to the next strand. ↑ and ↓ move between strands, ← and → between criteria, 0 clears a strand, and ⌘Return inserts. On DP Internal Assessment, press D, R or M. Click the panel once first so it hears the keys.
+- Text Size in Setup → Settings: Small, Medium or Large for the whole side panel.
+- Comments: a group's count now also says how many of its comments are in the Rubrics tab, such as (24 · 64 in Rubrics), so nothing looks missing.
+- Comments: groups with no comments fold away under an Empty Groups line at the bottom. Tap it to see them.
+- Comments: ✎ Edit, ⧉ Copy and the ☆ star are always on show, not only when the mouse is over a comment.
+
 ## 1.1.0 (2026-12-08)
 
 - Classes: on Rubrics, pick a Class (such as Y9 Science), then a Task. Y9 U2 Lab Design is in Y9 Science. General rubrics such as MYP Sciences and DP Internal Assessment are under Rubric Library.
