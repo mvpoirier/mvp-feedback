@@ -17,7 +17,7 @@ Every change to `extension/`: bump `version` in `extension/manifest.json`, add a
 
 **Website** (`index.html`, `site/`): when a release changes something people can see, update its section in `index.html` (How to Use cards, install steps) and run `node tools/screens.js` to remake the screenshots. The version and What's New update themselves from `CHANGELOG.md`. The look comes from the main site's `/assets/site.css`; keep page-only styles in `site/page.css`.
 
-If you change `feedback-core.js` or `task-rubrics.js`, the Espanso Helper web app's copies need the same change (in that repo, after Mike's go).
+If you change `feedback-core.js`, the Espanso Helper web app's copy needs the same change (in that repo, after Mike's go). `task-rubrics.js` is MVP Feedback only (Mike, 10 Dec 2026). A new criterion for a built-in task goes in its `moreCriteria`, and the side panel adds it once to banks that already have the task.
 
 ## Updating Mike's Bank
 

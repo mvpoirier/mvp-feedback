@@ -554,7 +554,7 @@ function groupMenu(e, p){
     h("button", {class: "danger", onclick: () => { closeMenus(); deleteGroup(p, n); }}, "Delete Group"));
   e.currentTarget.closest(".gh").append(m);
 }
-function closeMenus(){ for (const m of document.querySelectorAll(".menu.pop")) m.remove(); $("#addMenu").hidden = true; $("#addBtn").setAttribute("aria-expanded", "false"); }
+function closeMenus(){ for (const m of document.querySelectorAll(".menu.pop")) m.remove(); for (const b of document.querySelectorAll(".r-row .icon.big[aria-expanded]")) b.setAttribute("aria-expanded", "false"); $("#addMenu").hidden = true; $("#addBtn").setAttribute("aria-expanded", "false"); }
 document.addEventListener("click", e => { if (!e.target.closest(".menu, #addBtn, .gh .icon")) closeMenus(); });
 function deleteGroup(p, n){
   openDialog("Delete Group?", [h("p", null, n ? `This deletes “${p.name}” and its ${plural(n, "comment")}. You can undo straight afterwards.` : `This deletes the empty group “${p.name}”.`)],
@@ -643,16 +643,16 @@ function renderRubrics(){
   const crit = rub.crit;
   const mine = bank.comments.filter(c => c.programme === p.name && FB.yearOK(c, year));
 
-  // Class, then the task: classes (course and year) hold task rubrics; the Rubric Library holds general rubrics such as MYP Sciences
+  // Class, then the task: classes (course and year) hold task rubrics; the IB Rubric Library (always first) holds general rubrics such as MYP Sciences
   const here = p.task ? RT.classOf(p) : RT.LIBRARY;
   const inClass = cls => cls === RT.LIBRARY ? progs.filter(x => !x.task) : progs.filter(x => x.task && RT.classOf(x) === cls);
-  const classList = [...RT.classes(bank).filter(c => inClass(c).length), ...(inClass(RT.NOCLASS).length ? [RT.NOCLASS] : []), ...(inClass(RT.LIBRARY).length ? [RT.LIBRARY] : [])];
-  const clsLabel = c => c === RT.LIBRARY ? "📚 Rubric Library" : c ? "🏫 " + c : "🏫 (No Class)";
+  const classList = [...(inClass(RT.LIBRARY).length ? [RT.LIBRARY] : []), ...RT.classes(bank).filter(c => inClass(c).length), ...(inClass(RT.NOCLASS).length ? [RT.NOCLASS] : [])];
+  const clsLabel = c => c === RT.LIBRARY ? "📚 IB Rubric Library" : c ? "🏫 " + c : "🏫 (No Class)";
   // MVP Rubrics: Mike Poirier's built-in rubrics; My Rubrics: the teacher's own, including copies of built-in ones
   const items = inClass(here);
   const mvp = items.filter(isMVPRubric), own = items.filter(x => !isMVPRubric(x));
   const rubricOpt = x => opt(x.name, (x.task ? "📋 " : "") + x.name + (x.task && x.task.year ? " · " + x.task.year : ""), x.name === p.name);
-  const menuBtn = h("button", {class: "icon big", title: "Edit, add, duplicate, share or delete", "aria-label": "Rubric options", onclick: e => rubricMenu(e, p)}, "⋯");
+  const menuBtn = h("button", {class: "icon big", title: "Edit, add, duplicate, share or delete", "aria-label": "Rubric options", "aria-haspopup": "menu", "aria-expanded": "false", onclick: e => rubricMenu(e, p)}, "⋯");
   box.append(h("div", {class: "r-row"}, h("span", {class: "r-lbl"}, "Class"),
     h("select", {class: "field", "aria-label": "Class", onchange: e => { const list = inClass(e.target.value); if (list.length){ rub.prog = list[0].name; rub.crit = null; } render(); }},
       classList.map(c => opt(c, clsLabel(c), c === here))),
@@ -1139,7 +1139,10 @@ function openEditor(p){
   chrome.tabs.create({url: chrome.runtime.getURL("editor.html") + (p ? "#" + encodeURIComponent(p.name) : "")});
 }
 function rubricMenu(e, p){
-  e.stopPropagation(); closeMenus();
+  e.stopPropagation();
+  const btn = e.currentTarget, wasOpen = !!btn.closest(".r-row").querySelector(".menu.pop");
+  closeMenus();
+  if (wasOpen) return;   // a second click on ⋯ closes the menu
   const item = (label, run, cls) => h("button", {class: cls || null, onclick: () => { closeMenus(); run(); }}, label);
   const m = h("div", {class: "menu pop"},
     item("Open the Rubric Editor", () => openEditor(p)),
@@ -1150,7 +1153,7 @@ function rubricMenu(e, p){
     p.task ? item("Share File", () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import File."); }) : null,
     p.task ? null : item("Edit Rows and Columns", () => openGrid(p)),
     p.task ? item("Delete Task Rubric", () => deleteGroup(p, bank.comments.filter(c => c.programme === p.name).length), "danger") : null);
-  e.currentTarget.closest(".r-row").append(m);
+  btn.closest(".r-row").append(m); btn.setAttribute("aria-expanded", "true");
 }
 // The dialogs come from rubric-tools.js (shared with the Rubric Editor). A snapshot is kept first, so Undo works.
 function addCriterion(p){
@@ -1215,14 +1218,46 @@ async function addBuiltInTasks(){
   if (!bank || !bank.comments.length || !Array.isArray(window.TASK_RUBRICS)) return;
   const {tasksAdded = []} = await chrome.storage.local.get("tasksAdded");
   const done = new Set(tasksAdded); let changed = false;
+  const sameList = (a, b) => a.length === b.length && a.every((x, i) => String(x) === String(b[i]));
+  const addComments = (p, k) => { for (const c of k.comments) bank.comments.push(cleanComment({triggers: [c.trigger], replace: c.text, programme: p.name, criterion: k.criterion, strand: c.strand, level: c.level})); };
   for (const t of window.TASK_RUBRICS){
-    if (done.has(t.id)) continue;
-    done.add(t.id);
-    if (bank.programmes.some(p => p.name === t.name || (p.task && p.task.id === t.id))) continue;
-    bank.programmes.push({name: t.name, criteria: [t.criterion], levels: [...t.levels], strands: {[t.criterion]: [...t.strands]}, task: {base: t.base, year: t.year, class: t.class || "", id: t.id}});
-    if (t.class && !bank.classes.includes(t.class)) bank.classes.push(t.class);
-    for (const c of t.comments) bank.comments.push(cleanComment({triggers: [c.trigger], replace: c.text, programme: t.name, criterion: t.criterion, strand: c.strand, level: c.level}));
-    changed = true;
+    const more = Array.isArray(t.moreCriteria) ? t.moreCriteria : [];
+    if (!done.has(t.id)){
+      done.add(t.id);
+      for (const k of more) done.add(t.id + "/" + k.criterion);
+      if (bank.programmes.some(p => p.name === t.name || (p.task && p.task.id === t.id))) continue;
+      const p = {name: t.name, criteria: [t.criterion], levels: [...t.levels], strands: {[t.criterion]: [...t.strands]}, task: {base: t.base, year: t.year, class: t.class || "", id: t.id}};
+      for (const k of more){
+        p.criteria.push(k.criterion); p.strands[k.criterion] = [...k.strands];
+        if (!sameList(k.levels, t.levels)) (p.critLevels = p.critLevels || {})[k.criterion] = [...k.levels];
+      }
+      bank.programmes.push(p);
+      if (t.class && !bank.classes.includes(t.class)) bank.classes.push(t.class);
+      addComments(p, t); for (const k of more) addComments(p, k);
+      changed = true;
+      continue;
+    }
+    // A criterion added to a built-in task later (such as Y9 U2 Criterion C in 1.2.1) goes once into the bank's copy of that task.
+    // If the teacher already made that criterion, only its empty cells are filled, so their own wording stays.
+    for (const k of more){
+      const key = t.id + "/" + k.criterion;
+      if (done.has(key)) continue;
+      done.add(key);
+      const p = bank.programmes.find(x => x.task && x.task.id === t.id);
+      if (!p) continue;   // the teacher deleted the task: leave it deleted
+      if (!p.criteria.includes(k.criterion)){
+        p.criteria.push(k.criterion);
+        p.strands = Object.assign({}, p.strands || {}, {[k.criterion]: [...k.strands]});
+        if (!sameList(k.levels, FB.levels(p))) p.critLevels = Object.assign({}, p.critLevels || {}, {[k.criterion]: [...k.levels]});
+        addComments(p, k);
+      } else {
+        const ss = (p.strands && p.strands[k.criterion]) || [];
+        const filled = new Set(bank.comments.filter(c => c.programme === p.name && c.criterion === k.criterion && c.strand && c.level).map(c => c.strand + "|" + c.level));
+        const ls = FB.levels(p, k.criterion);
+        addComments(p, {criterion: k.criterion, comments: k.comments.filter(c => ss.includes(c.strand) && ls.includes(c.level) && !filled.has(c.strand + "|" + c.level))});
+      }
+      changed = true;
+    }
   }
   await chrome.storage.local.set({tasksAdded: [...done]});
   // 1.1.0: built-in task rubrics added before classes existed go into their class once
@@ -1258,6 +1293,34 @@ async function autoGrids(){
   }
   await chrome.storage.local.set({codeGridsDone: [...done]});
   if (changed) await save();
+}
+
+// 1.2.1, once: a built-in rubric group (such as DP Internal Assessment or MYP Sciences) that lost its grid gets it back,
+// from its codes (D1D…) where it has them, otherwise copied from the built-in bank. Comments are not changed.
+async function repairBuiltInGrids(){
+  if (!bank) return;
+  const {builtInGridsRepaired} = await chrome.storage.local.get("builtInGridsRepaired");
+  if (builtInGridsRepaired) return;
+  const b = await loadBuiltIn();
+  if (!b) return;
+  let changed = false;
+  for (const bp of b.programmes || []){
+    if (bp.task || !(FB.hasGrid(bp) || FB.gridFromCodes(bp, b.comments))) continue;
+    const p = progByName(bp.name);
+    if (!p || p.task || FB.hasGrid(p)) continue;
+    const g = FB.gridFromCodes(p, bank.comments);
+    if (g) applyCodes(p, g);
+    else if (!FB.hasGrid(bp)) continue;
+    else {
+      for (const cr of bp.criteria) if (!p.criteria.includes(cr)) p.criteria.push(cr);
+      p.levels = [...bp.levels]; p.strands = JSON.parse(JSON.stringify(bp.strands));
+      if (bp.critLevels) p.critLevels = JSON.parse(JSON.stringify(bp.critLevels));
+      if (!FB.years(p).length && FB.years(bp).length) p.years = [...bp.years];
+    }
+    changed = true;
+  }
+  await chrome.storage.local.set({builtInGridsRepaired: true});
+  if (changed){ bank = normalise(bank); await save(); }
 }
 
 /* ---------- start ---------- */
@@ -1390,6 +1453,7 @@ setInterval(() => { if (tab === "setup" && !document.querySelector("dialog[open]
     await chrome.storage.local.set({bank, seedId});
   }
   await autoGrids();
+  await repairBuiltInGrids();
   await addBuiltInTasks();
   await loadRubric();
   const {lastTab} = await chrome.storage.local.get("lastTab");

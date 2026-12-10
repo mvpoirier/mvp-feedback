@@ -13,7 +13,7 @@
   const uid = () => Math.random().toString(36).slice(2, 10);
   RT.uid = uid;
   RT.MARKS = ["1", "2", "3", "4", "5", "6", "7", "8"];
-  RT.LIBRARY = "\u0001library";   // the Class menu's "Rubric Library" (general rubrics such as MYP Sciences)
+  RT.LIBRARY = "\u0001library";   // the Class menu's "IB Rubric Library", always listed first (general rubrics such as MYP Sciences)
   RT.NOCLASS = "";                // tasks not in a class yet
 
   function h(tag, attrs, ...kids){
