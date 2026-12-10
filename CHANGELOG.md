@@ -7,6 +7,14 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.2.2 (2026-12-10)
+
+- Fixed: updating could skip Criterion C in Y9 U2 Lab Design, lose the level buttons you had picked, or leave a new install without Y9 U2. If you are on 1.2.1 and it is missing, it is added once now.
+- Fixed: the Rubric Editor could undo a star you had just added in the side panel.
+- A damaged shared rubric file now says it can't be read and adds nothing, instead of leaving half a task behind.
+- Import is now "Import a Shared Rubric…" and tasks are "New Task Rubric" everywhere. The keyboard line says to click the panel once first.
+- The backup hint says what the backup keeps. Behind the scenes: the unused plain-http site permission is gone.
+
 ## 1.2.1 (2026-12-10)
 
 - Y9 U2 Lab Design now has Criterion C (strands i to v, marks 1 to 8), from Mike Poirier's task-specific clarifications. If you already have Y9 U2 Lab Design, Criterion C is added to it once, by itself. If you had already made your own Criterion C there, only its empty cells are filled, so your wording stays.
