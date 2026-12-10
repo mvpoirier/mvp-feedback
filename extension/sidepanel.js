@@ -32,6 +32,7 @@ let q = "";
 const picks = new Map();  // rubric toggles: "group\0criterion\0strand" -> comment id
 const rub = {prog: null, crit: null};   // the rubric and criterion on show (remembered)
 let savedRubric = "";
+let ready = false;      // false until start-up has finished; storage changes and rubric saves wait for it (1.2.2)
 let kb = 0;               // the strand the keyboard is on (Rubrics tab)
 let kbFor = "";           // the rubric and criterion that strand belongs to
 let kbShown = false;      // its highlight shows once the keyboard has been used
@@ -696,7 +697,7 @@ function renderRubrics(){
     box.append(row);
   }
   box.append(h("p", {class: "hint r-keys"}, "Keyboard: ", h("kbd", null, levels.length > 1 ? "1–" + Math.min(9, keyMax(levels)) : "1"), " pick a level · ", h("kbd", null, "↑ ↓"), " strand · ",
-    h("kbd", null, "← →"), " criterion · ", h("kbd", null, "0"), " clear · ", h("kbd", null, "⌘↩"), " Insert"));
+    h("kbd", null, "← →"), " criterion · ", h("kbd", null, "0"), " clear · ", h("kbd", null, "⌘↩"), " Insert", h("br"), "Click the panel once first so it hears the keys."));
   renderTray();
   if (hoverKey) showPreview(box.querySelector(`[data-pv="${CSS.escape(hoverKey)}"]`));   // keep the preview after a click
 }
@@ -730,7 +731,7 @@ function renderTray(){
       list.append(h("div", {class: "fb-item"},
         h("span", null, c.replace.trim()),
         h("button", {class: "icon", title: "Edit this comment", "aria-label": "Edit this comment", onclick: () => openEdit(c)}, "✎"),
-        h("button", {class: "icon", title: "Take this comment out", "aria-label": "Take this comment out", onclick: () => {
+        h("button", {class: "icon", title: "Remove this comment", "aria-label": "Remove this comment", onclick: () => {
           for (const [k, id] of picks) if (id === c.id) picks.delete(k);
           render();
         }}, "✕")));
@@ -776,6 +777,7 @@ function clearRubric(){
 }
 // The open rubric and its picks survive closing the panel, until Clear or Insert.
 function saveRubric(){
+  if (!ready) return;
   const json = JSON.stringify({picks: [...picks], prog: rub.prog, crit: rub.crit});
   if (json === savedRubric) return;
   savedRubric = json;
@@ -813,10 +815,10 @@ function renderSetup(){
     h("p", {class: "muted"}, bank ? `${plural(nC, "comment")} in ${plural(nG, "group")} · last changed ${ago(bank.updatedAt)}` : "No comments yet."),
     h("p", null, h("button", {class: "btn primary", disabled: !nC, onclick: exportBackup}, "Export Backup (.json)"), " ",
       h("button", {class: "btn", disabled: !nC, onclick: exportYaml}, "Export for Espanso (.yml)")),
-    h("p", {class: "hint"}, "The backup keeps everything: groups, order, stars and rubric grids. The .yml opens in Espanso and in the Espanso Helper web app. Comments without a shortcut get one like \\mvp1 so Espanso can load them.")));
+    h("p", {class: "hint"}, "The backup keeps groups, order, stars, grids, classes and tasks. The .yml opens in Espanso and in the Espanso Helper web app. Comments without a shortcut get one like \\mvp1 so Espanso can load them.")));
   box.append(card2("📥 Import",
     h("p", {class: "muted"}, "From an MVP Feedback backup, an Espanso .yml, or a file exported by the Espanso Helper web app (you choose Merge or Replace next). A task rubric a colleague shared is added as a new task."),
-    h("p", null, h("button", {class: "btn", onclick: () => $("#file").click()}, "Import File…"))));
+    h("p", null, h("button", {class: "btn", onclick: () => $("#file").click()}, "Import a Shared Rubric…"))));
   const grids = bank ? bank.programmes.filter(p => !p.task) : [];   // task rubrics are edited in the Rubric Editor
   box.append(card2("📝 Rubric Grids",
     h("p", {class: "muted"}, "A grid gives a group strands (rows) and levels (columns) for the Rubrics tab. To build or change task rubrics and classes, use the Rubric Editor."),
@@ -982,7 +984,12 @@ async function importFile(file){
   let incoming;
   const text = await file.text();
   // a task rubric shared by a colleague (Share File): always added as a new task, nothing of yours changes
-  try { const d = JSON.parse(text); if (RT.isShared(d)){ await importShared(d); return; } } catch(e){}
+  let shared = null;
+  try { const d = JSON.parse(text); if (RT.isShared(d)) shared = d; } catch(e){}
+  if (shared){
+    try { await importShared(shared); } catch(e){ toast("This rubric file can't be read, so nothing was added.", null, true); }
+    return;
+  }
   try { incoming = parseFile(text, file.name); }
   catch(e){ toast("Couldn't import: " + e.message, null, true); return; }
   const n = incoming.comments.filter(c => String(c.replace || "").trim()).length;
@@ -995,10 +1002,13 @@ async function importFile(file){
     async which => { if (which === "merge") await mergeIn(incoming); else await replaceWith(incoming, file.name); });
 }
 async function importShared(d){
+  if (!RT.sharedOK(d)) throw new Error("bad shape");
   if (!bank) bank = normalise({});
   remember();
-  const p = RT.addShared(bank, d);
-  bank = normalise(bank);
+  // build on a copy: a file that fails half-way must not leave a half-made task behind
+  const copy = JSON.parse(JSON.stringify(bank));
+  const p = RT.addShared(copy, d);
+  bank = normalise(copy);
   rub.prog = p.name; rub.crit = null;
   await save(); showTab("rubrics");
   toast(`Added the task rubric “${p.name}”${RT.classOf(p) ? " to " + RT.classOf(p) : ""}.`, {label: "Undo", run: undoLast});
@@ -1150,7 +1160,7 @@ function rubricMenu(e, p){
     item(p.task ? "New Task Rubric…" : "New Task Rubric From This…", () => newTask(p.task ? {cls: RT.classOf(p), base: p.task.base, year: p.task.year} : {base: p.name, year: yearFor(p)})),
     p.task ? item("Duplicate…", () => duplicateRubric(p)) : null,
     item("Paste a Table…", () => pasteTable(p.task ? p : null)),
-    p.task ? item("Share File", () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import File."); }) : null,
+    p.task ? item("Share File", () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import a Shared Rubric."); }) : null,
     p.task ? null : item("Edit Rows and Columns", () => openGrid(p)),
     p.task ? item("Delete Task Rubric", () => deleteGroup(p, bank.comments.filter(c => c.programme === p.name).length), "danger") : null);
   btn.closest(".r-row").append(m); btn.setAttribute("aria-expanded", "true");
@@ -1218,6 +1228,19 @@ async function addBuiltInTasks(){
   if (!bank || !bank.comments.length || !Array.isArray(window.TASK_RUBRICS)) return;
   const {tasksAdded = []} = await chrome.storage.local.get("tasksAdded");
   const done = new Set(tasksAdded); let changed = false;
+  // 1.2.2 repair: in 1.2.1 a start-up race could mark a task or criterion as added when it was not (Crit C of Y9 U2, or Y9 U2 on a first install from a download). Once, forget those marks so they are added now.
+  const {tasksRepaired} = await chrome.storage.local.get("tasksRepaired");
+  if (!tasksRepaired){
+    for (const t of window.TASK_RUBRICS){
+      const p = bank.programmes.find(x => x.task && x.task.id === t.id);
+      if (!p){
+        if (bank.source === "download" && !bank.programmes.some(x => x.name === t.name)){ done.delete(t.id); for (const k of t.moreCriteria || []) done.delete(t.id + "/" + k.criterion); }
+        continue;
+      }
+      for (const k of t.moreCriteria || []) if (!p.criteria.includes(k.criterion)) done.delete(t.id + "/" + k.criterion);
+    }
+    await chrome.storage.local.set({tasksRepaired: true});
+  }
   const sameList = (a, b) => a.length === b.length && a.every((x, i) => String(x) === String(b[i]));
   const addComments = (p, k) => { for (const c of k.comments) bank.comments.push(cleanComment({triggers: [c.trigger], replace: c.text, programme: p.name, criterion: k.criterion, strand: c.strand, level: c.level})); };
   for (const t of window.TASK_RUBRICS){
@@ -1341,7 +1364,7 @@ async function loadState(){
   }
 }
 chrome.storage.onChanged.addListener(async (ch, area) => {
-  if (area !== "local") return;
+  if (area !== "local" || !ready) return;   // start-up writes its own keys; reloading then would drop what it just added
   if (Object.keys(ch).every(k => k === "lastTab" || k === "rubricState")) return;   // only the open tab or rubric picks were saved
   // another MVP Feedback window changed something
   if (ch.bank && ch.bank.newValue && bank && ch.bank.newValue.updatedAt === bank.updatedAt) return;
@@ -1456,6 +1479,7 @@ setInterval(() => { if (tab === "setup" && !document.querySelector("dialog[open]
   await repairBuiltInGrids();
   await addBuiltInTasks();
   await loadRubric();
+  ready = true;
   const {lastTab} = await chrome.storage.local.get("lastTab");
   if (lastTab === "comments" || lastTab === "setup") showTab(lastTab);
   else render();   // Rubrics, the first tab

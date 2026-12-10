@@ -88,6 +88,7 @@
 1. Does Mike's own Chrome ever hit Finding 1? The 1.2.0 → 1.2.1 update worked for him. Timing of storage events may differ in real Chrome, so the bug could be intermittent for him but common for others.
 2. When a built-in task already exists with the same name but is the teacher's own (no `task.id`), `addBuiltInTasks` skips adding it and marks it done. Is that intended? (Probably yes.)
 
+<<<<<<< HEAD
 ## Builder's Check (Filled In by the Builder)
 
 | # | Verdict | Reason |
@@ -98,3 +99,15 @@
 | 4 | | |
 | 5 | | |
 | 6 | | |
+=======
+## Builder's Check (Filled In by the Builder, 10 Dec 2026)
+
+| # | Verdict | Reason |
+|---|---|---|
+| 1 | Confirmed, fixed in 1.2.2 | Read the code: the change listener reloads the stored bank while start-up is still writing keys. Fixed with a start-up flag, plus a one-time repair for 1.2.1 banks missing C. |
+| 2 | Confirmed, fixed in 1.2.2 | Same cause. Rubric saves now wait until start-up has finished. |
+| 3 | Confirmed, fixed in 1.2.2 | Shape check first, built on a copy, "can't be read" message. Tested with the reviewer's file. |
+| 4 | Confirmed, fixed in 1.2.2 | Same race on first install. Tested with a seed bank: Y9 U2 now arrives. One-time repair for download banks missing it. |
+| 5 | Confirmed, text fixed | Hint now lists groups, order, stars, grids, classes and tasks. |
+| 6 | Not doing | Harmless red lines; a flag file would add more than it saves. |
+>>>>>>> origin/main

@@ -15,7 +15,7 @@ async function syncExtraSites(){
   await chrome.scripting.registerContentScripts([{
     id: "extra-sites", matches: granted, js: ["content/focus-tracker.js"],
     allFrames: true, matchOriginAsFallback: true, runAt: "document_start", persistAcrossSessions: true
-  }]).catch(e => console.warn("Espanso Helper: could not register extra sites", e));
+  }]).catch(e => console.warn("MVP Feedback: could not register extra sites", e));
 }
 chrome.runtime.onInstalled.addListener(syncExtraSites);
 chrome.runtime.onStartup.addListener(syncExtraSites);

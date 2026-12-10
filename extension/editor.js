@@ -22,7 +22,16 @@ function snap(){ undo.push(JSON.stringify(bank)); if (undo.length > 60) undo.shi
 let saveTimer = null;
 function save(now){
   clearTimeout(saveTimer);
-  const go = () => { bank.updatedAt = lastWrite = Date.now(); chrome.storage.local.set({bank}); };
+  // The side panel may have changed the bank (such as a star) since this copy was loaded: keep its stars and their order.
+  const go = async () => {
+    const {bank: stored} = await chrome.storage.local.get("bank");
+    if (stored && stored.updatedAt !== lastWrite && Array.isArray(stored.comments)){
+      const star = new Map(stored.comments.map(c => [c.id, !!c.fav]));
+      for (const c of bank.comments) if (star.has(c.id)){ if (star.get(c.id)) c.fav = true; else delete c.fav; }
+      bank.favOrder = (stored.favOrder || []).filter(id => bank.comments.some(c => c.id === id && c.fav));
+    }
+    bank.updatedAt = lastWrite = Date.now(); chrome.storage.local.set({bank});
+  };
   if (now) go(); else saveTimer = setTimeout(go, 350);
 }
 function undoLast(){
@@ -59,13 +68,13 @@ function renderSide(){
       h("button", {class: "icon", title: "Rename this class", "aria-label": "Rename " + c, onclick: () => renameClass(c)}, "✎"),
       h("button", {class: "icon", title: "Delete this class", "aria-label": "Delete " + c, onclick: () => deleteClass(c)}, "✕")));
     for (const p of tasks(c)) out.push(item(p));
-    out.push(h("button", {class: "add", onclick: () => newTask({cls: c})}, "+ New Task"));
+    out.push(h("button", {class: "add", onclick: () => newTask({cls: c})}, "New Task Rubric"));
   }
   const loose = tasks("");
   if (loose.length){ out.push(h("div", {class: "cls"}, h("span", {class: "muted"}, "(No Class)"))); for (const p of loose) out.push(item(p)); }
   out.push(h("button", {class: "add top", onclick: newClass}, "+ New Class"));
   out.push(h("button", {class: "add top", onclick: () => pasteTable(null)}, "+ Paste a Table…"));
-  out.push(h("button", {class: "add top", onclick: () => $("#file").click()}, "+ Import a Shared Rubric…"));
+  out.push(h("button", {class: "add top", onclick: () => $("#file").click()}, "Import a Shared Rubric…"));
   out.push(h("div", {class: "foot muted"}, "Changes save as you type and show straight away in the side panel. ⌘Z undoes. Your rubrics stay in Chrome on this Mac."));
   side.replaceChildren(...out);
 }
@@ -104,8 +113,8 @@ function render(){
   }
   top.append(...[h("span", {class: "sp"}),
     h("button", {class: "btn", title: "Undo the last change (⌘Z)", onclick: undoLast}, "↶ Undo"),
-    p.task ? h("button", {class: "btn", onclick: () => duplicate(p)}, "Duplicate") : h("button", {class: "btn", onclick: () => newTask({base: p.name, year: yr})}, "New Task From This"),
-    p.task ? h("button", {class: "btn", onclick: () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import File in MVP Feedback."); }}, "Share File") : null,
+    p.task ? h("button", {class: "btn", onclick: () => duplicate(p)}, "Duplicate") : h("button", {class: "btn", onclick: () => newTask({base: p.name, year: yr})}, "New Task Rubric From This"),
+    p.task ? h("button", {class: "btn", onclick: () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import a Shared Rubric in MVP Feedback."); }}, "Share File") : null,
     p.task ? h("button", {class: "btn danger", onclick: () => deleteTask(p)}, "Delete") : null].filter(Boolean));
 
   const tabs = h("div", {class: "ctabs"}, crits.map(cr => {
@@ -348,8 +357,12 @@ async function importShared(file){
   let d;
   try { d = JSON.parse(await file.text()); } catch(e){ d = null; }
   if (!RT.isShared(d)){ toast("This isn't a shared MVP Feedback rubric. Import backups and Espanso files under Setup in the side panel.", null, true); return; }
+  if (!RT.sharedOK(d)){ toast("This rubric file can't be read, so nothing was added.", null, true); return; }
   snap();
-  const p = RT.addShared(bank, d);
+  const copy = JSON.parse(JSON.stringify(bank));
+  let p;
+  try { p = RT.addShared(copy, d); } catch(e){ toast("This rubric file can't be read, so nothing was added.", null, true); return; }
+  bank = copy;
   sel = p.name; crit = null; location.hash = encodeURIComponent(p.name);
   save(true); render();
   toast(`Added “${p.name}”.`, undoAction);
