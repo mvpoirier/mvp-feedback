@@ -10,6 +10,8 @@ The builder writes the briefs and adds rows here. Reviewers take the next Open b
 | 02 | [Rubrics Tab Playtest](brief-02-rubrics-playtest.md) | Checked (PR #23) | needs Chrome | High | Neon High · Opus 5.5 High | **Checked:** Editor overwrite fixed in 1.2.2; year-switch picks left for later. |
 | 03 | [Site and Setup Proofread](brief-03-site-setup-proofread.md) | Checked (PR #24) | any (browser helps) | Medium | Neon Medium · Sonnet 5.5 Medium | **Checked:** Site text, names and screenshots fixed in 1.2.2. |
 | 04 | [Your Data Survives the 1.1.0 Update](brief-04-update-data-safety.md) | Checked (PR #25) | needs Chrome | High | Neon High · Opus 5.5 High | **Checked:** Start-up race (Crit C, picks, first install) and damaged Share File fixed in 1.2.2. |
+| 05 | [Keyboard Marking and the 1.2.x Side Panel](brief-05-keyboard-marking.md) | Open | needs Chrome | High | Neon High · Opus 5.5 High | Keys on MYP and DP IA, focus traps, Text Size, tidied Comments tab, drag reorder (1.2.0 to 1.2.1). |
+| 06 | [Insert in Real Google Docs and ManageBac](brief-06-google-docs-insert.md) | Open | needs Chrome and a Google account | High | Neon High · Opus 5.5 High | Comment, reply and edit boxes, body fall-back, other sites, ⌘Return. |
 
 ## Later (Not Yet Briefed)
 
