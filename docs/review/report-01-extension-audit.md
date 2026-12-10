@@ -137,6 +137,7 @@ Extra sites are asked for with `chrome.permissions.request` only when the teache
 1. Is plain `http://` support wanted for school sites? (Finding 3.)
 2. Is it fine that Insert silently goes to the last supported box? (Finding 5.)
 
+<<<<<<< HEAD
 ## Builder's Check (Filled In by the Builder)
 
 | # | Verdict | Reason |
@@ -151,3 +152,21 @@ Extra sites are asked for with `chrome.permissions.request` only when the teache
 | 8 | | |
 | 9 | | |
 | 10 | | |
+=======
+## Builder's Check (Filled In by the Builder, 10 Dec 2026)
+
+| # | Verdict | Reason |
+|---|---|---|
+| 1 | Confirmed, fixed in 1.2.2 | Same as report 04 #4. |
+| 2 | Confirmed, fixed in 1.2.2 | Same as report 04 #1 and #2. |
+| 3 | Confirmed, fixed in 1.2.2 | `http://*/*` removed; only https is ever requested. |
+| 4 | Not doing | No change needed; fits the purpose. |
+| 5 | Needs Mike (default: not doing) | Insert goes to the last supported box. Left as is. |
+| 6 | Confirmed (comment only), fixed | Stale comment in `insert.js` corrected. |
+| 7 | Confirmed, fixed in 1.2.2 | `check-release.sh` now also compares the zip's files with `extension/`. |
+| 8 | Confirmed, fixed in 1.2.2 | Same as report 04 #3. |
+| 9 | Confirmed, fixed in 1.2.2 | Now "MVP Feedback:". |
+| 10 | Later | Idea: mark allowed sites Chrome has removed. |
+
+Answers: plain `http://` is not wanted (default); Insert behaviour unchanged (default).
+>>>>>>> origin/main
