@@ -197,6 +197,7 @@
   };
   RT.isShared = d => !!(d && d.kind === "rubric" && d.programme && Array.isArray(d.comments));
   // Always added as a new task: nothing already in the bank is changed.
+  RT.sharedOK = d => RT.isShared(d) && d.programme && typeof d.programme === "object" && Array.isArray(d.programme.criteria) && d.comments.every(c => c && typeof c === "object" && !Array.isArray(c));
   RT.addShared = (bank, d) => {
     const p = clone(d.programme);
     p.name = RT.freeName(bank, String(p.name || "Shared Rubric"));
