@@ -6,10 +6,10 @@ The builder writes the briefs and adds rows here. Reviewers take the next Open b
 
 | # | Brief | Status | Suggested reviewer | Effort | Run with | Notes |
 |---|---|---|---|---|---|---|
-| 01 | [Extension Audit](brief-01-extension-audit.md) | Open | needs Chrome | High | Neon High · Opus 5.5 High | Permissions, privacy, Insert, seed bank, install and update, zip, Setup and share files (1.1.0). |
-| 02 | [Rubrics Tab Playtest](brief-02-rubrics-playtest.md) | Done (PR #23) | needs Chrome | High | Neon High · Opus 5.5 High | MYP, DP and task rubrics; Feedback list, folded bar, hover preview, remembered rubric, classes, multi-criterion tasks, Rubric Editor, Paste a Table, Share File (1.0.5 to 1.1.0). |
-| 03 | [Site and Setup Proofread](brief-03-site-setup-proofread.md) | Open | any (browser helps) | Medium | Neon Medium · Sonnet 5.5 Medium | Website, README, What's New, panel and Rubric Editor text (1.1.0). |
-| 04 | [Your Data Survives the 1.1.0 Update](brief-04-update-data-safety.md) | Open | needs Chrome | High | Neon High · Opus 5.5 High | 1.0.9 → 1.1.0 update keeps stars, edits, picks and task rubric edits; backup and restore of classes and multi-criterion tasks; Share File between profiles. |
+| 01 | [Extension Audit](brief-01-extension-audit.md) | Checked (PR #22) | needs Chrome | High | Neon High · Opus 5.5 High | **Checked:** Race and http permission fixed in 1.2.2; Insert-into-last-box left as is. |
+| 02 | [Rubrics Tab Playtest](brief-02-rubrics-playtest.md) | Checked (PR #23) | needs Chrome | High | Neon High · Opus 5.5 High | **Checked:** Editor overwrite fixed in 1.2.2; year-switch picks left for later. |
+| 03 | [Site and Setup Proofread](brief-03-site-setup-proofread.md) | Checked (PR #24) | any (browser helps) | Medium | Neon Medium · Sonnet 5.5 Medium | **Checked:** Site text, names and screenshots fixed in 1.2.2. |
+| 04 | [Your Data Survives the 1.1.0 Update](brief-04-update-data-safety.md) | Checked (PR #25) | needs Chrome | High | Neon High · Opus 5.5 High | **Checked:** Start-up race (Crit C, picks, first install) and damaged Share File fixed in 1.2.2. |
 
 ## Later (Not Yet Briefed)
 

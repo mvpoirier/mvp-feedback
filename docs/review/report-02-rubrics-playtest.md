@@ -77,6 +77,7 @@ Chromium (headless, Linux) with the unpacked extension driven by Playwright. I o
 1. Should the year switch keep picks (Finding 2)?
 2. Is the editor meant to be used while the side panel is open and being changed? If so, Finding 1 matters more.
 
+<<<<<<< HEAD
 ## Builder's Check (Filled In by the Builder)
 
 | # | Verdict | Reason |
@@ -87,3 +88,15 @@ Chromium (headless, Linux) with the unpacked extension driven by Playwright. I o
 | 4 | | |
 | 5 | | |
 | 6 | | |
+=======
+## Builder's Check (Filled In by the Builder, 10 Dec 2026)
+
+| # | Verdict | Reason |
+|---|---|---|
+| 1 | Confirmed, fixed in 1.2.2 | Read the code: the editor writes its whole stale bank. It now re-reads the stored bank before saving and keeps the panel's stars and star order. |
+| 2 | Later (Needs Mike; default: not doing) | Year switch drops picks because the comments differ per year. |
+| 3 | Confirmed, fixed in 1.2.2 | Same as report 04 #2. |
+| 4 | Confirmed, fixed in 1.2.2 | The keyboard line and the site now say to click the panel first. |
+| 5 | Later | Editor in a narrow window; it is a full-page tool. |
+| 6 | Rejected | The paste dialog already says "A criterion with the same name is replaced by the table", and Undo works. |
+>>>>>>> origin/main
