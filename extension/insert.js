@@ -2,7 +2,7 @@
 /* Puts a comment into the text box the teacher was last typing in, in the active tab.
  * Returns {ok:true} or {ok:false, reason} where reason is one of:
  *   "page"  – a Chrome page or other page extensions can't touch
- *   "site"  – this site isn't allowed yet (the panel offers Allow This Site)
+ *   "site"  – this site isn't allowed yet (the panel points to Setup, where the site is allowed)
  *   "nobox" – no text box has been clicked on this page
  *   "docs"  – the Google Docs page itself (coming in step 2)
  *   "refused" – the box ignored the insert

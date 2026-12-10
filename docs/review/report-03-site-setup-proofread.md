@@ -53,8 +53,33 @@ Table of Where / Current text / Suggested text / Why / Severity.
 
 1. Should the website's Google Fonts request stay? The site says "no tracking" about the extension, and it is true, but the page itself asks Google for fonts.
 
+<<<<<<< HEAD
 ## Builder's Check (Filled In by the Builder)
 
 | # | Verdict | Reason |
 |---|---|---|
 | 1–17 | | |
+=======
+## Builder's Check (Filled In by the Builder, 10 Dec 2026)
+
+| # | Verdict | Reason |
+|---|---|---|
+| 1 | Confirmed, fixed in 1.2.2 | Screenshots remade; Y9 U2 shows B and C. |
+| 2 | Confirmed, fixed | Rubrics card says Y9 U2 has B and C. |
+| 3 | Confirmed, fixed | "New in 1.1" removed. |
+| 4 | Confirmed, fixed | "Chrome extension" on the site and README. |
+| 5 | Confirmed, fixed | Setup card mentions Import a Shared Rubric. |
+| 6 | Confirmed, fixed | Site and panel say to click the panel first. |
+| 7 | Not doing | The script replaces it. |
+| 8 | Confirmed, fixed | "Import a Shared Rubric…" in the panel and the editor. |
+| 9 | Confirmed, fixed | "New Task Rubric" everywhere. |
+| 10 | Not doing | Both entry points are handy. |
+| 11 | Confirmed, fixed | "Remove this comment"; site says "✕ removes it". |
+| 12 | Confirmed, fixed | Console text now says MVP Feedback. |
+| 13 | Rejected | The changelog is plain text, so a link cannot be shown there. |
+| 14 | Rejected | History stays as written. |
+| 15 | Confirmed, fixed | Same as report 04 #5. |
+| 16–17 | Rejected | Already fine. |
+
+Answer to the question: the Google Fonts request stays for now (Needs Mike if he wants it gone).
+>>>>>>> origin/main
