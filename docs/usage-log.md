@@ -10,3 +10,4 @@ One line per finished Claude thread or session in this repo, newest at the botto
 |---|---|---|---|---|---|
 | 2026-12-08 | Build rubric creation and editing in MVP Feedback | Claude Opus 5.5 | not shown | not shown in session | ok |
 | 2026-12-08 | Process reviewer queue and open PRs | Claude Opus 5.5 | not shown | not shown in session | ok |
+| 2026-12-10 | Review UI and UX of both apps | Claude Fable 5.2 | not shown | not shown in session | not shown |

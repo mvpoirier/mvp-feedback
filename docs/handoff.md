@@ -1,6 +1,8 @@
 # Handoff
 
-## Where Things Stand (2026-12-08)
+## Where Things Stand (2026-12-10)
+
+- MVP Feedback 1.2.0 (from the UI and UX review of 9 Dec 2026, Mike's choices): **keyboard marking** on Rubrics (`rubricKey` in `sidepanel.js`: a number picks that level on the highlighted strand and moves on, ↑ ↓ strands, ← → criteria, 0 clears, ⌘Return inserts; D R M by letter); **Text Size** in Setup (Small, Medium, Large; `prefs.textSize`, a zoom on the panel's body); **Comments tab**: counts say how many comments are in Rubrics, groups with no comments fold under Empty Groups, and Edit, Copy and the star always show. Mike chose NOT to mix general comments or a typed line into the Rubrics Feedback list, and to keep the two apps' own looks and names. Not tested in a live Chrome: whether the side panel keeps keyboard focus between students (click the panel once first). Review notes: the smaller items (bigger ⋯ menus, Setup order, one place to edit grids, Rubric Editor columns) were left for later.
 
 - MVP Feedback 1.1.0 (rubric creation and editing, Mike's decisions 8 Dec 2026): **classes** (course and year, such as Y9 Science; each task in one class, Duplicate to reuse) stored as `task.class` plus `bank.classes` for order; **task rubrics with several criteria**, each criterion may have its own columns in `programme.critLevels` (see `feedback-core.js`; `FB.levels(p, crit)`); **+ Add Criterion** (general comments for the task's year, blank marks 1–8, or from another task); **New Task Rubric**; a full-page **Rubric Editor** (`extension/editor.html`, `editor.js`); **Paste a Table** (Docs, Sheets, Word); **Share File** (a `kind: "rubric"` .json, always imported as a new task). Shared logic is in `extension/rubric-tools.js`. Espanso Helper gets none of this (Mike's choice); only its copies of `feedback-core.js` and `task-rubrics.js` were kept the same. Mike keeps sending PDFs, which are still added as built-in rubrics.
 

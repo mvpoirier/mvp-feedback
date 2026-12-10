@@ -10,7 +10,9 @@ const DEFAULT_SITES = [
   {name: "Toddle", pattern: "https://*.toddleapp.com/*"}
 ];
 const FAV = "\u0001fav";
-const PREFS0 = {addSpace: false, clearAfterInsert: true, critHeadings: true, gridInComments: false};
+const PREFS0 = {addSpace: false, clearAfterInsert: true, critHeadings: true, gridInComments: false, textSize: "s"};
+const TEXT_SIZES = [["s", "Small", 1], ["m", "Medium", 1.12], ["l", "Large", 1.25]];
+const EMPTY = "\u0001empty";   // the fold that holds groups with no comments at all
 const LEVEL_ICON = {D: "🔴", R: "🟡", M: "🟢"};   // DP IA levels from codes such as D1M
 
 let bank = null;          // {programmes, comments, favOrder, updatedAt, source, name}
@@ -30,6 +32,9 @@ let q = "";
 const picks = new Map();  // rubric toggles: "group\0criterion\0strand" -> comment id
 const rub = {prog: null, crit: null};   // the rubric and criterion on show (remembered)
 let savedRubric = "";
+let kb = 0;               // the strand the keyboard is on (Rubrics tab)
+let kbFor = "";           // the rubric and criterion that strand belongs to
+let kbShown = false;      // its highlight shows once the keyboard has been used
 let fbOpen = false;       // the Feedback list is folded into a bar until tapped     // what was last stored, so unchanged picks are not written again
 
 const $ = s => document.querySelector(s);
@@ -177,6 +182,11 @@ function showTab(t){
   render();
   if (t === "comments") $("#q").focus();
 }
+function applyTextSize(){
+  const z = (TEXT_SIZES.find(t => t[0] === prefs.textSize) || TEXT_SIZES[0])[2];
+  document.documentElement.style.setProperty("--z", z);
+  document.body.style.zoom = z === 1 ? "" : z;
+}
 function render(){
   const n = rubricPicks().length;
   saveRubric();
@@ -210,13 +220,22 @@ function renderList(){
   const favs = favList().filter(matchesSearch);
   if (bank.favOrder.length && (!searching || favs.length)) list.append(groupBox({key: FAV, title: "★ Favourites", items: favs, searching}));
   let any = favs.length > 0;
+  const empties = [];   // groups with no comments at all fold away under one line
   for (const p of bank.programmes){
     if (p.task && !prefs.gridInComments) continue;   // task rubrics live in the Rubrics tab
     const yr = yearFor(p);
     const items = bank.comments.filter(c => c.programme === p.name && FB.yearOK(c, yr) && shownInComments(c, p) && matchesSearch(c));
     if (searching && !items.length) continue;
     any = any || items.length > 0;
+    if (!searching && !bank.comments.some(c => c.programme === p.name)){ empties.push(p); continue; }
     list.append(groupBox({key: p.name, title: p.name, p, items, searching}));
+  }
+  if (empties.length){
+    const open = collapsed[EMPTY] === false;
+    list.append(h("button", {class: "sub empties", "aria-expanded": String(open), title: open ? "Fold the empty groups away" : "Show the groups with no comments yet",
+      onclick: async () => { collapsed = Object.assign({}, collapsed, {[EMPTY]: open}); await chrome.storage.local.set({collapsed}); renderList(); }},
+      h("span", {class: "sc"}, open ? "▾" : "▸"), plural(empties.length, "Empty Group")));
+    if (open) for (const p of empties) list.append(groupBox({key: p.name, title: p.name, p, items: [], searching}));
   }
   if (searching && !any) list.append(h("div", {class: "empty"}, h("p", null, "No comments match your search.")));
 }
@@ -226,10 +245,12 @@ function shownInComments(c, p){ return prefs.gridInComments || !FB.isGridComment
 function groupBox({key, title, p, items, searching}){
   const fav = key === FAV, open = searching || isOpen(key);
   const total = fav ? bank.favOrder.length : bank.comments.filter(c => c.programme === key && FB.yearOK(c, yearFor(p)) && shownInComments(c, p)).length;
+  const inRubrics = fav ? 0 : bank.comments.filter(c => c.programme === key && FB.yearOK(c, yearFor(p)) && !shownInComments(c, p)).length;
   const head = h("div", {class: "gh" + (fav ? " fav" : ""), "data-group": key},
     fav ? null : h("span", {class: "grip", title: "Drag to move this group", "aria-hidden": "true"}, "⋮⋮"),
     h("button", {class: "caret", "aria-expanded": String(open), onclick: () => toggleGroup(key)}, open ? "▾" : "▸",
-      h("span", {class: "gt"}, title), h("span", {class: "n"}, `(${total})`)),
+      h("span", {class: "gt"}, title), h("span", {class: "n", title: inRubrics ? `${plural(inRubrics, "rubric comment")} in this group ${inRubrics === 1 ? "is" : "are"} picked from the Rubrics tab. Setup can show them here too.` : null},
+        inRubrics ? `(${total} · ${inRubrics} in Rubrics)` : `(${total})`)),
     p && FB.years(p).length && open ? yearSwitch(p) : null,
     fav ? h("span", {class: "pin muted"}, "pinned") :
       h("button", {class: "icon", title: "Rename, edit or delete this group", "aria-label": "Group options", onclick: e => groupMenu(e, p)}, "⋯"));
@@ -493,7 +514,7 @@ function openGroup(p){
       const list = [...new Set(crits.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean))];
       if (isNew){
         bank.programmes.push({name: n, criteria: list});
-        collapsed = Object.assign({}, collapsed, {[n]: false});
+        collapsed = Object.assign({}, collapsed, {[n]: false, [EMPTY]: false});   // a new group has no comments yet, so open the Empty Groups fold to show it
         await chrome.storage.local.set({collapsed});
         await save(); render(); toast("Group added."); return;
       }
@@ -646,18 +667,20 @@ function renderRubrics(){
       FB.critShort(cr), n ? h("i", null, n) : null);
   }), p.task ? h("button", {class: "r-addc", title: "Add a criterion to this task", "aria-label": "Add a criterion", onclick: () => addCriterion(p)}, "+") : null));
   box.append(h("div", {class: "r-crit-name muted"}, crit, p.task && p.task.base ? ` · ${p.task.base}` : ""));
-  const levels = FB.levels(p, crit);
-  for (const s of FB.strands(p, crit)){
+  const levels = FB.levels(p, crit), strands = FB.strands(p, crit);
+  if (kbFor !== p.name + "\u0000" + crit){ kbFor = p.name + "\u0000" + crit; kb = 0; }   // a new rubric or criterion starts at its first strand
+  kb = Math.max(0, Math.min(kb, strands.length - 1));
+  for (const [si, s] of strands.entries()){
     const k = pickKey(p.name, crit, s);
     const pickedId = picks.get(k), picked = pickedId && byId(pickedId);
-    const row = h("div", {class: "r-strand" + (picked ? " has" : "")},
+    const row = h("div", {class: "r-strand" + (picked ? " has" : "") + (kbShown && si === kb ? " cur" : ""), onmousedown: () => { kb = si; }},
       h("div", {class: "r-sh", title: crit + " " + s}, h("b", null, FB.rowLabel(crit, s))));
     const lv = h("div", {class: "r-lv", style: `grid-template-columns:repeat(${levels.length}, 1fr)`});
     for (const l of levels){
       const cell = mine.filter(c => c.criterion === crit && c.strand === s && c.level === l);
       const idx = picked ? cell.indexOf(picked) : -1;
       const b = h("button", {class: "r-l" + (idx >= 0 ? " on" : "") + (cell.length ? "" : " none"),
-        "aria-pressed": String(idx >= 0), "data-pv": k + "\u0000" + l,
+        "aria-pressed": String(idx >= 0), "data-pv": k + "\u0000" + l, "aria-label": FB.rowLabel(crit, s) + " " + l,
         title: cell.length ? null : "No comment for this yet. Click to write one.",
         onclick: () => {
           if (!cell.length){ openEdit(null, p.name, {criterion: crit, strand: s, level: l}); return; }
@@ -672,6 +695,8 @@ function renderRubrics(){
     row.append(lv);   // the comment itself shows in the Feedback list below, so these buttons never move
     box.append(row);
   }
+  box.append(h("p", {class: "hint r-keys"}, "Keyboard: ", h("kbd", null, levels.length > 1 ? "1–" + Math.min(9, keyMax(levels)) : "1"), " pick a level · ", h("kbd", null, "↑ ↓"), " strand · ",
+    h("kbd", null, "← →"), " criterion · ", h("kbd", null, "0"), " clear · ", h("kbd", null, "⌘↩"), " Insert"));
   renderTray();
   if (hoverKey) showPreview(box.querySelector(`[data-pv="${CSS.escape(hoverKey)}"]`));   // keep the preview after a click
 }
@@ -728,7 +753,7 @@ function renderTray(){
 }
 /* ---------- hover preview: the comment under the mouse, in a strip that never covers it ---------- */
 let hoverKey = null;
-function showPreview(b){
+function showPreview(b, avoid){
   const pv = $("#preview");
   if (!b || !b._pv || !b._pv.cell.length || fbOpen){ hidePreview(); return; }
   hoverKey = b.dataset.pv;
@@ -739,7 +764,8 @@ function showPreview(b){
   // sit just above the Feedback bar, unless that would cover the button under the mouse
   pv.style.top = ""; pv.style.bottom = ($("#tray").offsetHeight + 6) + "px";
   const pr = pv.getBoundingClientRect(), br = b.getBoundingClientRect();
-  if (br.bottom > pr.top - 4){ pv.style.bottom = ""; pv.style.top = "6px"; }
+  const ar = avoid ? avoid.getBoundingClientRect() : br;   // keyboard marking: keep the next strand in view as well
+  if (br.bottom > pr.top - 4 || ar.bottom > pr.top - 4){ pv.style.bottom = ""; pv.style.top = "6px"; }
 }
 function hidePreview(){ hoverKey = null; $("#preview").hidden = true; }
 
@@ -803,6 +829,10 @@ function renderSetup(){
   const siteInput = h("input", {class: "field", type: "text", placeholder: "school.example.com", "aria-label": "Web address of a site to allow", spellcheck: "false",
     onkeydown: e => { if (e.key === "Enter"){ e.preventDefault(); allowSite(siteInput.value); } }});
   box.append(card2("⚙︎ Settings",
+    h("div", {class: "tg"}, h("span", null, "Text Size"),
+      h("div", {class: "yr", role: "group", "aria-label": "Text Size"}, TEXT_SIZES.map(([k, label]) =>
+        h("button", {class: prefs.textSize === k ? "on" : "", "aria-pressed": String(prefs.textSize === k),
+          onclick: async () => { prefs = Object.assign({}, prefs, {textSize: k}); applyTextSize(); await chrome.storage.local.set({prefs}); renderSetup(); }}, label)))),
     tg("addSpace", "Add a space after each inserted comment"),
     tg("clearAfterInsert", "Clear rubric toggles after Insert"),
     tg("critHeadings", "Show criterion headings in Comments"),
@@ -813,7 +843,7 @@ function renderSetup(){
       extraSites.map(p => h("li", null, h("span", null, p.replace(/^https?:\/\//, "").replace(/\/\*$/, "")),
         h("button", {class: "btn ghost small", onclick: () => removeSite(p)}, "Remove")))),
     h("div", {class: "row"}, siteInput, h("button", {class: "btn small", onclick: () => allowSite(siteInput.value)}, "Allow Site")),
-    h("p", {class: "hint"}, "On other sites, Insert copies the comment instead, so you can paste it with ⌘V. Press ⌘⇧E to open or close MVP Feedback, and ⌘K to search.")));
+    h("p", {class: "hint"}, "On other sites, Insert copies the comment instead, so you can paste it with ⌘V. Press ⌘⇧E to open or close MVP Feedback, and ⌘K to search. On the Rubrics tab, number keys pick a level, the arrow keys move between strands and criteria, and ⌘Return inserts.")));
   const now = changes.find(c => c.version === VERSION);
   box.append(card2(`✨ What's New in ${VERSION}`,
     now ? h("ul", {class: "news"}, now.notes.map(n => h("li", null, n))) : h("p", {class: "muted"}, "Notes for this version are on GitHub."),
@@ -1235,6 +1265,7 @@ async function loadState(){
   const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId", "seenVersion"]);
   bank = s.bank ? normalise(s.bank) : null;
   prefs = Object.assign({}, PREFS0, s.prefs || {});
+  applyTextSize();
   collapsed = s.collapsed || {}; extraSites = s.extraSites || []; years = s.years || {}; seedId = s.seedId || null;
   seenVersion = s.seenVersion || null;
   // a fresh install has nothing new to point at; an update from an older version shows the Setup dot
@@ -1263,6 +1294,77 @@ $("#q").addEventListener("keydown", e => {
 document.addEventListener("keydown", e => {
   if (e.metaKey && e.key.toLowerCase() === "k"){ e.preventDefault(); if (tab !== "comments") showTab("comments"); $("#q").select(); }
 });
+/* ---------- keyboard marking on the Rubrics tab ---------- */
+// Which level a key means: "5" is mark 5, or the band 5–6; with no numbers in the levels (D R M), the key is the column or the letter.
+function levelForKey(levels, key){
+  const n = Number(key);
+  if (Number.isInteger(n) && n > 0){
+    const exact = levels.find(l => l.trim() === key); if (exact) return exact;
+    const nums = l => (l.match(/\d+/g) || []).map(Number);
+    if (levels.some(l => nums(l).length)){
+      return levels.find(l => { const x = nums(l); return x.length === 1 ? x[0] === n : x.length > 1 && n >= Math.min(...x) && n <= Math.max(...x); }) || null;
+    }
+    return levels[n - 1] || null;
+  }
+  const hits = levels.filter(l => l.trim().toLowerCase().startsWith(key.toLowerCase()));
+  return hits.length === 1 ? hits[0] : null;
+}
+const keyMax = levels => { const all = levels.flatMap(l => (l.match(/\d+/g) || []).map(Number)); return all.length ? Math.max(...all) : levels.length; };
+function kbPreview(){
+  const row = document.querySelectorAll("#rubrics .r-strand")[kb];
+  const b = row && (row.querySelector(".r-l.on") || null);
+  if (b) showPreview(b); else hidePreview();
+  if (row) row.scrollIntoView({block: "nearest"});
+}
+function rubricKey(e){
+  if (tab !== "rubrics" || !bank || document.querySelector("dialog[open]") || document.querySelector(".menu.pop")) return;
+  const a = document.activeElement;
+  if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter"){
+    e.preventDefault();
+    insertRubric().then(() => { if (!picks.size){ kb = 0; hidePreview(); render(); } });   // ready for the next student
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey || fbOpen) return;
+  const p = progByName(rub.prog); if (!p) return;
+  const crits = FB.gridCriteria(p), strands = FB.strands(p, rub.crit), levels = FB.levels(p, rub.crit);
+  const show = () => { kbShown = true; render(); kbPreview(); };
+  if (e.key === "ArrowDown" || e.key === "ArrowUp"){
+    e.preventDefault(); if (a && a.blur) a.blur();
+    kb = kbShown ? Math.max(0, Math.min(strands.length - 1, kb + (e.key === "ArrowDown" ? 1 : -1))) : kb;
+    return show();
+  }
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft"){
+    const i = crits.indexOf(rub.crit) + (e.key === "ArrowRight" ? 1 : -1);
+    if (i < 0 || i >= crits.length) return;
+    e.preventDefault(); if (a && a.blur) a.blur();
+    rub.crit = crits[i]; kb = 0; return show();
+  }
+  const k = pickKey(p.name, rub.crit, strands[kb]);
+  if (e.key === "0" || e.key === "Backspace" || e.key === "Delete"){
+    e.preventDefault(); picks.delete(k); return show();
+  }
+  if (e.key.length !== 1 || e.key === " ") return;
+  const l = levelForKey(levels, e.key); if (!l) return;
+  e.preventDefault(); if (a && a.blur) a.blur();
+  const year = yearFor(p);
+  const cell = bank.comments.filter(c => c.programme === p.name && FB.yearOK(c, year) && c.criterion === rub.crit && c.strand === strands[kb] && c.level === l);
+  if (!cell.length){ kbShown = true; render(); toast(`No comment yet for ${FB.rowLabel(rub.crit, strands[kb])} ${l}.`, null, true); return; }
+  const at = cell.findIndex(c => c.id === picks.get(k));
+  // the same key again steps through the comments in that cell, then turns it off; a new level moves on to the next strand
+  if (at < 0){
+    picks.set(k, cell[0].id); kbShown = true;
+    if (kb < strands.length - 1) kb++;
+    render();
+    const b = [...document.querySelectorAll("#rubrics .r-l")].find(x => x.dataset.pv === k + "\u0000" + l), row = document.querySelectorAll("#rubrics .r-strand")[kb];
+    if (row) row.scrollIntoView({block: "nearest"});
+    if (b) showPreview(b, row);
+    return;
+  }
+  if (at + 1 < cell.length) picks.set(k, cell[at + 1].id); else picks.delete(k);
+  show();
+}
+document.addEventListener("keydown", rubricKey);
 $("#tabComments").addEventListener("click", () => showTab("comments"));
 $("#tabRubrics").addEventListener("click", () => showTab("rubrics"));
 $("#rubrics").addEventListener("mouseover", e => { const b = e.target.closest(".r-l"); if (b) showPreview(b); else if (hoverKey) hidePreview(); });
