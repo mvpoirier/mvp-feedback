@@ -1,9 +1,11 @@
 "use strict";
 /* Task rubrics that come built in: a rubric for one task, with a comment for each mark.
  * "class" is the class (course and year) it is filed under in MVP Feedback's Rubrics tab.
- * Used by MVP Feedback and the Espanso Helper web app (github.com/mvpoirier/espanso-helper, which has its own copy; keep the two the same). Each is added once to a bank; after that the teacher edits,
- * duplicates or deletes it freely.
- * Y9 U2 Lab Design: Mike Poirier's task-specific clarifications for MYP 3 Criterion B (December 2024). */
+ * For MVP Feedback only (Mike, 10 Dec 2026: task rubrics no longer go into the Espanso Helper web app).
+ * "criterion", "levels", "strands" and "comments" are the first criterion; "moreCriteria" holds any others, each with its own.
+ * Each is added once to a bank; after that the teacher edits, duplicates or deletes it freely. A criterion added here later
+ * is added once to a bank's existing copy too (see addBuiltInTasks in sidepanel.js).
+ * Y9 U2 Lab Design: Mike Poirier's task-specific clarifications for MYP 3 Criterion B (December 2024) and Criterion C (January 2023). */
 (function(root){
   root.TASK_RUBRICS = [
  {
@@ -221,6 +223,270 @@
     "level": "8",
     "trigger": "\\y9u2biv8",
     "text": "📝 Biv 8 – designs a complete and precise method that includes: how to change IV range, measure DV trials, maintain CVs, clearly numbered and logical steps, and all safety issues."
+   }
+  ],
+  "moreCriteria": [
+   {
+    "criterion": "C: Processing and evaluating",
+    "levels": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8"
+    ],
+    "strands": [
+     "i",
+     "ii",
+     "iii",
+     "iv",
+     "v"
+    ],
+    "comments": [
+     {
+      "strand": "i",
+      "level": "1",
+      "trigger": "\\y9u2ci1",
+      "text": "📈 Ci 1 – collects and presents data tables or graphs, with limitations."
+     },
+     {
+      "strand": "i",
+      "level": "2",
+      "trigger": "\\y9u2ci2",
+      "text": "📈 Ci 2 – collects and presents data tables and graphs, with limitations."
+     },
+     {
+      "strand": "i",
+      "level": "3",
+      "trigger": "\\y9u2ci3",
+      "text": "📈 Ci 3 – correctly collects and presents data tables or graphs, with limitations."
+     },
+     {
+      "strand": "i",
+      "level": "4",
+      "trigger": "\\y9u2ci4",
+      "text": "📈 Ci 4 – correctly collects and presents data tables and graphs."
+     },
+     {
+      "strand": "i",
+      "level": "5",
+      "trigger": "\\y9u2ci5",
+      "text": "📈 Ci 5 – correctly collects, organizes, and presents raw data, processed data, and graphs."
+     },
+     {
+      "strand": "i",
+      "level": "6",
+      "trigger": "\\y9u2ci6",
+      "text": "📈 Ci 6 – correctly collects, clearly organizes, and concisely presents raw data, processed data, and graphs."
+     },
+     {
+      "strand": "i",
+      "level": "7",
+      "trigger": "\\y9u2ci7",
+      "text": "📈 Ci 7 – accurately collects, organizes, transforms, and presents all forms of data, including: raw data, processed data, and graphs."
+     },
+     {
+      "strand": "i",
+      "level": "8",
+      "trigger": "\\y9u2ci8",
+      "text": "📈 Ci 8 – accurately and precisely collects, organizes, transforms, and presents all forms of data, including: raw data, processed data, and graphs."
+     },
+     {
+      "strand": "ii",
+      "level": "1",
+      "trigger": "\\y9u2cii1",
+      "text": "🧮 Cii 1 – attempts to interpret data, with limitations."
+     },
+     {
+      "strand": "ii",
+      "level": "2",
+      "trigger": "\\y9u2cii2",
+      "text": "🧮 Cii 2 – accurately interprets data, with limitations."
+     },
+     {
+      "strand": "ii",
+      "level": "3",
+      "trigger": "\\y9u2cii3",
+      "text": "🧮 Cii 3 – accurately interprets numerical or graphical data and describes results."
+     },
+     {
+      "strand": "ii",
+      "level": "4",
+      "trigger": "\\y9u2cii4",
+      "text": "🧮 Cii 4 – accurately interprets both numerical and graphical data and describes results."
+     },
+     {
+      "strand": "ii",
+      "level": "5",
+      "trigger": "\\y9u2cii5",
+      "text": "🧮 Cii 5 – accurately interprets numerical or graphical data and describes results using scientific reasoning."
+     },
+     {
+      "strand": "ii",
+      "level": "6",
+      "trigger": "\\y9u2cii6",
+      "text": "🧮 Cii 6 – accurately interprets both numerical and graphical data and describes results using scientific reasoning."
+     },
+     {
+      "strand": "ii",
+      "level": "7",
+      "trigger": "\\y9u2cii7",
+      "text": "🧮 Cii 7 – accurately interprets both numerical and graphical data, and describes results using correct scientific reasoning."
+     },
+     {
+      "strand": "ii",
+      "level": "8",
+      "trigger": "\\y9u2cii8",
+      "text": "🧮 Cii 8 – accurately and precisely interprets and references all types of data used, and describes results using correct scientific reasoning."
+     },
+     {
+      "strand": "iii",
+      "level": "1",
+      "trigger": "\\y9u2ciii1",
+      "text": "⚖️ Ciii 1 – attempts to state the validity of their hypothesis, with limitations."
+     },
+     {
+      "strand": "iii",
+      "level": "2",
+      "trigger": "\\y9u2ciii2",
+      "text": "⚖️ Ciii 2 – states the validity of their hypothesis, with limitations."
+     },
+     {
+      "strand": "iii",
+      "level": "3",
+      "trigger": "\\y9u2ciii3",
+      "text": "⚖️ Ciii 3 – states the validity of their hypothesis based on the outcome of the investigation."
+     },
+     {
+      "strand": "iii",
+      "level": "4",
+      "trigger": "\\y9u2ciii4",
+      "text": "⚖️ Ciii 4 – states accurately the validity of their hypothesis based on the outcome of the investigation."
+     },
+     {
+      "strand": "iii",
+      "level": "5",
+      "trigger": "\\y9u2ciii5",
+      "text": "⚖️ Ciii 5 – outlines the validity of their hypothesis based on the outcome of the investigation."
+     },
+     {
+      "strand": "iii",
+      "level": "6",
+      "trigger": "\\y9u2ciii6",
+      "text": "⚖️ Ciii 6 – outlines accurately the validity of their hypothesis based on the outcome of the investigation."
+     },
+     {
+      "strand": "iii",
+      "level": "7",
+      "trigger": "\\y9u2ciii7",
+      "text": "⚖️ Ciii 7 – discusses the validity of their hypothesis based on the outcome of the investigation."
+     },
+     {
+      "strand": "iii",
+      "level": "8",
+      "trigger": "\\y9u2ciii8",
+      "text": "⚖️ Ciii 8 – discusses accurately and precisely the validity of their hypothesis based on the outcome of the investigation."
+     },
+     {
+      "strand": "iv",
+      "level": "1",
+      "trigger": "\\y9u2civ1",
+      "text": "🔬 Civ 1 – attempts to state the validity of the method, with limitations."
+     },
+     {
+      "strand": "iv",
+      "level": "2",
+      "trigger": "\\y9u2civ2",
+      "text": "🔬 Civ 2 – states the validity of the method, with limitations."
+     },
+     {
+      "strand": "iv",
+      "level": "3",
+      "trigger": "\\y9u2civ3",
+      "text": "🔬 Civ 3 – states the validity of the method based on the outcome of the investigation."
+     },
+     {
+      "strand": "iv",
+      "level": "4",
+      "trigger": "\\y9u2civ4",
+      "text": "🔬 Civ 4 – states accurately the validity of the method based on the outcome of the investigation."
+     },
+     {
+      "strand": "iv",
+      "level": "5",
+      "trigger": "\\y9u2civ5",
+      "text": "🔬 Civ 5 – outlines the validity of the method based on the outcome of the investigation."
+     },
+     {
+      "strand": "iv",
+      "level": "6",
+      "trigger": "\\y9u2civ6",
+      "text": "🔬 Civ 6 – outlines accurately the validity of the method based on the outcome of the investigation."
+     },
+     {
+      "strand": "iv",
+      "level": "7",
+      "trigger": "\\y9u2civ7",
+      "text": "🔬 Civ 7 – discusses the validity of the method based on the outcome of the investigation."
+     },
+     {
+      "strand": "iv",
+      "level": "8",
+      "trigger": "\\y9u2civ8",
+      "text": "🔬 Civ 8 – discusses accurately and precisely the validity of the method based on the outcome of the investigation."
+     },
+     {
+      "strand": "v",
+      "level": "1",
+      "trigger": "\\y9u2cv1",
+      "text": "🔧 Cv 1 – states an improvement or extension to the method, with limitations."
+     },
+     {
+      "strand": "v",
+      "level": "2",
+      "trigger": "\\y9u2cv2",
+      "text": "🔧 Cv 2 – states improvements or extensions to the method, with limitations."
+     },
+     {
+      "strand": "v",
+      "level": "3",
+      "trigger": "\\y9u2cv3",
+      "text": "🔧 Cv 3 – states improvements or extensions to the method that benefits the investigation."
+     },
+     {
+      "strand": "v",
+      "level": "4",
+      "trigger": "\\y9u2cv4",
+      "text": "🔧 Cv 4 – states several relevant improvements and extensions to the method that benefits the investigation."
+     },
+     {
+      "strand": "v",
+      "level": "5",
+      "trigger": "\\y9u2cv5",
+      "text": "🔧 Cv 5 – outlines improvements and/or extensions to the method that benefits the investigation."
+     },
+     {
+      "strand": "v",
+      "level": "6",
+      "trigger": "\\y9u2cv6",
+      "text": "🔧 Cv 6 – outlines several relevant improvements and extensions to the method that benefits the investigation."
+     },
+     {
+      "strand": "v",
+      "level": "7",
+      "trigger": "\\y9u2cv7",
+      "text": "🔧 Cv 7 – describes improvements and extensions to the method that benefits the investigation."
+     },
+     {
+      "strand": "v",
+      "level": "8",
+      "trigger": "\\y9u2cv8",
+      "text": "🔧 Cv 8 – describes several relevant and focused improvements and extensions to the method that benefits the investigation."
+     }
+    ]
    }
   ]
  }

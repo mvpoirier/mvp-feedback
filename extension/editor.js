@@ -51,7 +51,9 @@ function renderSide(){
     (lib ? "" : "📋 ") + p.name);
   const tasks = cls => bank.programmes.filter(p => p.task && RT.classOf(p) === cls);
   const out = [h("div", {class: "title"}, h("img", {src: "icons/icon-32.png", alt: "", width: 22, height: 22}), "Rubric Editor"),
-    h("h5", null, "My Classes")];
+    h("h5", null, "IB Rubric Library")];
+  for (const p of RT.library(bank)) out.push(item(p, true));
+  out.push(h("h5", null, "My Classes"));
   for (const c of RT.classes(bank)){
     out.push(h("div", {class: "cls"}, h("span", null, "🏫 " + c),
       h("button", {class: "icon", title: "Rename this class", "aria-label": "Rename " + c, onclick: () => renameClass(c)}, "✎"),
@@ -62,8 +64,6 @@ function renderSide(){
   const loose = tasks("");
   if (loose.length){ out.push(h("div", {class: "cls"}, h("span", {class: "muted"}, "(No Class)"))); for (const p of loose) out.push(item(p)); }
   out.push(h("button", {class: "add top", onclick: newClass}, "+ New Class"));
-  out.push(h("h5", null, "Rubric Library"));
-  for (const p of RT.library(bank)) out.push(item(p, true));
   out.push(h("button", {class: "add top", onclick: () => pasteTable(null)}, "+ Paste a Table…"));
   out.push(h("button", {class: "add top", onclick: () => $("#file").click()}, "+ Import a Shared Rubric…"));
   out.push(h("div", {class: "foot muted"}, "Changes save as you type and show straight away in the side panel. ⌘Z undoes. Your rubrics stay in Chrome on this Mac."));
