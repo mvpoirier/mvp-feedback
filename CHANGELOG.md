@@ -12,6 +12,7 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
 - Y9 U2 Lab Design now has Criterion C (strands i to v, marks 1 to 8), from Mike Poirier's task-specific clarifications. If you already have Y9 U2 Lab Design, Criterion C is added to it once, by itself. If you had already made your own Criterion C there, only its empty cells are filled, so your wording stays.
 - Rubric Library is now called IB Rubric Library, and it is always first in the Class list (and at the top of the Rubric Editor's side list).
 - Click ⋯ again to close its menu.
+- DP Internal Assessment (and MYP Sciences) show in the IB Rubric Library again if your copy had lost its rubric grid. It's rebuilt once from the D1D-style codes in your comments, and your comments aren't changed.
 
 ## 1.2.0 (2026-12-10)
 

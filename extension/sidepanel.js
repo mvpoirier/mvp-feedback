@@ -1295,6 +1295,34 @@ async function autoGrids(){
   if (changed) await save();
 }
 
+// 1.2.1, once: a built-in rubric group (such as DP Internal Assessment or MYP Sciences) that lost its grid gets it back,
+// from its codes (D1D…) where it has them, otherwise copied from the built-in bank. Comments are not changed.
+async function repairBuiltInGrids(){
+  if (!bank) return;
+  const {builtInGridsRepaired} = await chrome.storage.local.get("builtInGridsRepaired");
+  if (builtInGridsRepaired) return;
+  const b = await loadBuiltIn();
+  if (!b) return;
+  let changed = false;
+  for (const bp of b.programmes || []){
+    if (bp.task || !(FB.hasGrid(bp) || FB.gridFromCodes(bp, b.comments))) continue;
+    const p = progByName(bp.name);
+    if (!p || p.task || FB.hasGrid(p)) continue;
+    const g = FB.gridFromCodes(p, bank.comments);
+    if (g) applyCodes(p, g);
+    else if (!FB.hasGrid(bp)) continue;
+    else {
+      for (const cr of bp.criteria) if (!p.criteria.includes(cr)) p.criteria.push(cr);
+      p.levels = [...bp.levels]; p.strands = JSON.parse(JSON.stringify(bp.strands));
+      if (bp.critLevels) p.critLevels = JSON.parse(JSON.stringify(bp.critLevels));
+      if (!FB.years(p).length && FB.years(bp).length) p.years = [...bp.years];
+    }
+    changed = true;
+  }
+  await chrome.storage.local.set({builtInGridsRepaired: true});
+  if (changed){ bank = normalise(bank); await save(); }
+}
+
 /* ---------- start ---------- */
 async function loadState(){
   const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId", "seenVersion"]);
@@ -1425,6 +1453,7 @@ setInterval(() => { if (tab === "setup" && !document.querySelector("dialog[open]
     await chrome.storage.local.set({bank, seedId});
   }
   await autoGrids();
+  await repairBuiltInGrids();
   await addBuiltInTasks();
   await loadRubric();
   const {lastTab} = await chrome.storage.local.get("lastTab");
