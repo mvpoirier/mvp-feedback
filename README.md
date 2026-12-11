@@ -19,7 +19,7 @@
 - `extension/`: MVP Feedback itself (load this folder, or the unzipped download, in Chrome). Its own copy of [js-yaml](https://github.com/nodeca/js-yaml) 4.1.0 (MIT) is in `extension/vendor/`.
 - `extension/feedback-core.js`: shared rubric grid rules (grids, years, ordering, level lines). The Espanso Helper web app has its own copy; keep the two the same.
 - `extension/rubric-tools.js`: classes, adding criteria, new task rubrics, pasting tables and share files; used by the side panel and the Rubric Editor (`extension/editor.html`, `editor.js`, `editor.css`).
-- `extension/task-rubrics.js`: built-in task rubrics (Y9 U2 Lab Design, MYP 3 Criteria B and C). MVP Feedback only: the Espanso Helper web app doesn't add task rubrics.
+- `extension/task-rubrics.js`: built-in task rubrics (Y9 U2 Lab Design, MYP 3 Criteria B and C; Y11 U2 Physics Criteria D Research Project, MYP 5). MVP Feedback only: the Espanso Helper web app doesn't add task rubrics.
 - `index.html` and `site/`: the website at https://mvpoirier.github.io/mvp-feedback/. It uses the main site's stylesheet (`/assets/site.css` on mvpoirier.github.io) so it always matches, plus `site/page.css`. `site/page.js` reads the version and What's New from `CHANGELOG.md`, so the page updates itself at each release. When a feature people can see changes, edit its section in `index.html` (each section is marked) and remake the screenshots in `site/screens/` with `node tools/screens.js` (needs Playwright).
 - `downloads/mvp-feedback.zip`: MVP Feedback zipped with no comments in it. The web app's download button fetches it and adds the teacher's bank in the browser. Rebuild it with `sh tools/zip-extension.sh` whenever `extension/` changes.
 
