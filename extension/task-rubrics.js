@@ -5,6 +5,7 @@
  * "criterion", "levels", "strands" and "comments" are the first criterion; "moreCriteria" holds any others, each with its own.
  * Each is added once to a bank; after that the teacher edits, duplicates or deletes it freely. A criterion added here later
  * is added once to a bank's existing copy too (see addBuiltInTasks in sidepanel.js).
+ * "laterStrands" lists strands added to a task after its first release ({criterion, strand}); each is added once to existing copies the same way.
  * Y9 U2 Lab Design: Mike Poirier's task-specific clarifications for MYP 3 Criterion B (December 2024) and Criterion C (January 2023). */
 (function(root){
   root.TASK_RUBRICS = [
@@ -509,6 +510,7 @@
   ],
   "strands": [
    "i",
+   "ii",
    "iii",
    "iv"
   ],
@@ -560,6 +562,54 @@
     "level": "8",
     "trigger": "\\y11u2di8",
     "text": "🌍 Di 8 – identifies the problem clearly with an accurate cause-effect. Explains how the safety feature works based on correct physics concepts, clear logical reasoning, and supporting evidence."
+   },
+   {
+    "strand": "ii",
+    "level": "1",
+    "trigger": "\\y11u2dii1",
+    "text": "🌍 Dii 1 – outlines a social implication of the safety feature, with limited success."
+   },
+   {
+    "strand": "ii",
+    "level": "2",
+    "trigger": "\\y11u2dii2",
+    "text": "🌍 Dii 2 – outlines a positive or a negative social implication of the safety feature related to health and safety."
+   },
+   {
+    "strand": "ii",
+    "level": "3",
+    "trigger": "\\y11u2dii3",
+    "text": "🌍 Dii 3 – describes a positive and/or a negative social implication of the safety feature related to health and safety, with limited detail. A summative judgement is missing or unsupported."
+   },
+   {
+    "strand": "ii",
+    "level": "4",
+    "trigger": "\\y11u2dii4",
+    "text": "🌍 Dii 4 – describes positive and negative social implications of the safety feature related to health and safety. The summative judgement is brief or unclear."
+   },
+   {
+    "strand": "ii",
+    "level": "5",
+    "trigger": "\\y11u2dii5",
+    "text": "🌍 Dii 5 – discusses positive and negative social implications of the safety feature related to health and safety, with some omissions. The summative judgement is stated but not fully supported."
+   },
+   {
+    "strand": "ii",
+    "level": "6",
+    "trigger": "\\y11u2dii6",
+    "text": "🌍 Dii 6 – discusses positive and negative social implications of the safety feature related to health and safety. A summative judgement is stated, mostly supported by the discussion."
+   },
+   {
+    "strand": "ii",
+    "level": "7",
+    "trigger": "\\y11u2dii7",
+    "text": "🌍 Dii 7 – discusses and evaluates positive and negative social implications of the safety feature related to health and safety, with some minor omissions. The summative judgement is supported."
+   },
+   {
+    "strand": "ii",
+    "level": "8",
+    "trigger": "\\y11u2dii8",
+    "text": "🌍 Dii 8 – discusses and evaluates positive and negative social implications of the safety feature related to health and safety, with detail and balance. A clear summative judgement of the social impact is fully justified."
    },
    {
     "strand": "iii",
@@ -656,6 +706,12 @@
     "level": "8",
     "trigger": "\\y11u2div8",
     "text": "🌍 Div 8 – The RESEARCH OUTLINE is complete, with correct and consistent use of in-text citations throughout AND correctly formatted. All sources are credible."
+   }
+  ],
+  "laterStrands": [
+   {
+    "criterion": "D: Reflecting on the impacts of science",
+    "strand": "ii"
    }
   ]
  }
