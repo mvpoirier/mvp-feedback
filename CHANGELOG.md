@@ -7,6 +7,10 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.2.4 (2026-12-11)
+
+- Y11 U2 Physics Criteria D Research Project now has strand Dii (social implications of the safety feature, marks 1–8), written from the task sheet. It is added once to banks that already have the task, between Di and Diii.
+
 ## 1.2.3 (2026-12-11)
 
 - New task rubric: Y11 U2 Physics Criteria D Research Project (MYP 5, strands Di, Diii and Div, marks 1–8, from Mike's Vehicle Safety comments). It appears under Y11 Science, and is added once to banks you already have.

@@ -15,3 +15,4 @@ One line per finished Claude thread or session in this repo, newest at the botto
 | 2026-12-10 | Fix MVP Feedback review findings | Claude Sonnet 5.5 | medium | not shown in session | ok |
 | 2026-12-10 | Suggest new reviewer briefs | Claude Sonnet 5.5 | medium | not shown in session | ok |
 | 2026-12-11 | Add Y11 MYP 5 Crit D rubric | Claude Sonnet 5.5 | medium | not shown in session | ok |
+| 2026-12-11 | Add Y11 MYP 5 Crit D rubric (Dii) | Claude Sonnet 5.5 | medium | not shown in session | ok |

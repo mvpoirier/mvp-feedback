@@ -1248,6 +1248,7 @@ async function addBuiltInTasks(){
     if (!done.has(t.id)){
       done.add(t.id);
       for (const k of more) done.add(t.id + "/" + k.criterion);
+      for (const L of t.laterStrands || []) done.add(t.id + "/" + L.criterion + "#" + L.strand);
       if (bank.programmes.some(p => p.name === t.name || (p.task && p.task.id === t.id))) continue;
       const p = {name: t.name, criteria: [t.criterion], levels: [...t.levels], strands: {[t.criterion]: [...t.strands]}, task: {base: t.base, year: t.year, class: t.class || "", id: t.id}};
       for (const k of more){
@@ -1279,6 +1280,27 @@ async function addBuiltInTasks(){
         const ls = FB.levels(p, k.criterion);
         addComments(p, {criterion: k.criterion, comments: k.comments.filter(c => ss.includes(c.strand) && ls.includes(c.level) && !filled.has(c.strand + "|" + c.level))});
       }
+      changed = true;
+    }
+    // A strand added to a built-in criterion later (such as Dii of Y11 U2, 1.2.4) goes once into the bank's copy, in its place among the strands.
+    // Cells the teacher already filled keep their own wording.
+    for (const L of t.laterStrands || []){
+      const key = t.id + "/" + L.criterion + "#" + L.strand;
+      if (done.has(key)) continue;
+      done.add(key);
+      const p = bank.programmes.find(x => x.task && x.task.id === t.id);
+      if (!p || !p.criteria.includes(L.criterion)) continue;   // task or criterion deleted: leave it so
+      const k = L.criterion === t.criterion ? t : more.find(x => x.criterion === L.criterion);
+      if (!k) continue;
+      const ss = (p.strands && p.strands[L.criterion]) || [];
+      if (!ss.includes(L.strand)){
+        const order = k.strands, at = ss.findIndex(x => order.indexOf(x) > order.indexOf(L.strand));
+        const next = [...ss]; next.splice(at < 0 ? next.length : at, 0, L.strand);
+        p.strands = Object.assign({}, p.strands || {}, {[L.criterion]: next});
+      }
+      const filled = new Set(bank.comments.filter(c => c.programme === p.name && c.criterion === L.criterion && c.strand === L.strand && c.level).map(c => c.level));
+      const ls = FB.levels(p, L.criterion);
+      addComments(p, {criterion: L.criterion, comments: k.comments.filter(c => c.strand === L.strand && ls.includes(c.level) && !filled.has(c.level))});
       changed = true;
     }
   }
