@@ -7,6 +7,10 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.2.3 (2026-12-11)
+
+- New task rubric: Y11 U2 Physics Criteria D Research Project (MYP 5, strands Di, Diii and Div, marks 1–8, from Mike's Vehicle Safety comments). It appears under Y11 Science, and is added once to banks you already have.
+
 ## 1.2.2 (2026-12-10)
 
 - Fixed: updating could skip Criterion C in Y9 U2 Lab Design, lose the level buttons you had picked, or leave a new install without Y9 U2. If you are on 1.2.1 and it is missing, it is added once now.

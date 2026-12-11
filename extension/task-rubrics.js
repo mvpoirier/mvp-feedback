@@ -489,6 +489,175 @@
     ]
    }
   ]
+ },
+ {
+  "id": "y11u2-physics-research",
+  "name": "Y11 U2 Physics Criteria D Research Project",
+  "base": "MYP Sciences",
+  "year": "MYP 5",
+  "class": "Y11 Science",
+  "criterion": "D: Reflecting on the impacts of science",
+  "levels": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "strands": [
+   "i",
+   "iii",
+   "iv"
+  ],
+  "comments": [
+   {
+    "strand": "i",
+    "level": "1",
+    "trigger": "\\y11u2di1",
+    "text": "🌍 Di 1 – outlines how the safety feature works based on physics concepts."
+   },
+   {
+    "strand": "i",
+    "level": "2",
+    "trigger": "\\y11u2di2",
+    "text": "🌍 Di 2 – identifies the problem with cause-effect. Outlines how the safety feature works based on physics concepts."
+   },
+   {
+    "strand": "i",
+    "level": "3",
+    "trigger": "\\y11u2di3",
+    "text": "🌍 Di 3 – summarizes how the safety feature works based on physics concepts."
+   },
+   {
+    "strand": "i",
+    "level": "4",
+    "trigger": "\\y11u2di4",
+    "text": "🌍 Di 4 – identifies the problem with sufficient cause-effect. Summarizes how the safety feature works based on correct physics concepts, with some limitations."
+   },
+   {
+    "strand": "i",
+    "level": "5",
+    "trigger": "\\y11u2di5",
+    "text": "🌍 Di 5 – identifies the problem with sufficient cause-effect. Describes how the safety feature works based on correct physics concepts, with some limitations."
+   },
+   {
+    "strand": "i",
+    "level": "6",
+    "trigger": "\\y11u2di6",
+    "text": "🌍 Di 6 – identifies the problem clearly with an accurate cause-effect. Describes how the safety feature works based on correct physics concepts and clear logical reasoning."
+   },
+   {
+    "strand": "i",
+    "level": "7",
+    "trigger": "\\y11u2di7",
+    "text": "🌍 Di 7 – identifies the problem clearly with an accurate cause-effect. Explains how the safety feature works based on correct physics concepts and logical reasoning."
+   },
+   {
+    "strand": "i",
+    "level": "8",
+    "trigger": "\\y11u2di8",
+    "text": "🌍 Di 8 – identifies the problem clearly with an accurate cause-effect. Explains how the safety feature works based on correct physics concepts, clear logical reasoning, and supporting evidence."
+   },
+   {
+    "strand": "iii",
+    "level": "1",
+    "trigger": "\\y11u2diii1",
+    "text": "🌍 Diii 1 – subject-specific vocabulary is largely absent or inaccurate. Rarely follows PEEL paragraph structure. Language use is often misleading."
+   },
+   {
+    "strand": "iii",
+    "level": "2",
+    "trigger": "\\y11u2diii2",
+    "text": "🌍 Diii 2 – subject-specific vocabulary is absent or inaccurate. Does not follow PEEL paragraph structure and/or inconsistent. Language use is misleading at times."
+   },
+   {
+    "strand": "iii",
+    "level": "3",
+    "trigger": "\\y11u2diii3",
+    "text": "🌍 Diii 3 – sometimes applies scientific terms and PEEL paragraphs correctly, with limitations and inaccuracies."
+   },
+   {
+    "strand": "iii",
+    "level": "4",
+    "trigger": "\\y11u2diii4",
+    "text": "🌍 Diii 4 – sometimes applies scientific terms and PEEL paragraphs correctly, with inaccuracies."
+   },
+   {
+    "strand": "iii",
+    "level": "5",
+    "trigger": "\\y11u2diii5",
+    "text": "🌍 Diii 5 – usually applies scientific language and PEEL paragraphs correctly, but with some omissions and inaccuracies."
+   },
+   {
+    "strand": "iii",
+    "level": "6",
+    "trigger": "\\y11u2diii6",
+    "text": "🌍 Diii 6 – usually applies correct scientific language clearly and PEEL paragraphs correctly, but with some minor inaccuracies and/or errors."
+   },
+   {
+    "strand": "iii",
+    "level": "7",
+    "trigger": "\\y11u2diii7",
+    "text": "🌍 Diii 7 – extensive and accurate use of vocabulary and PEEL paragraphs. Language use effectively communicates scientific concepts and ideas, with some minor errors/omissions."
+   },
+   {
+    "strand": "iii",
+    "level": "8",
+    "trigger": "\\y11u2diii8",
+    "text": "🌍 Diii 8 – extensive and accurate use of vocabulary, terminology, equations, units, and PEEL paragraphs. Language use effectively communicates scientific concepts and ideas clearly and precisely."
+   },
+   {
+    "strand": "iv",
+    "level": "1",
+    "trigger": "\\y11u2div1",
+    "text": "🌍 Div 1 – RESEARCH OUTLINE is very incomplete, with few in-text citations present."
+   },
+   {
+    "strand": "iv",
+    "level": "2",
+    "trigger": "\\y11u2div2",
+    "text": "🌍 Div 2 – RESEARCH OUTLINE provided, but missing in-text citations and/or some sources are not used in the text."
+   },
+   {
+    "strand": "iv",
+    "level": "3",
+    "trigger": "\\y11u2div3",
+    "text": "🌍 Div 3 – There are notable omissions and formatting errors in the RESEARCH OUTLINE and in-text citations. One or more sources of limited credibility."
+   },
+   {
+    "strand": "iv",
+    "level": "4",
+    "trigger": "\\y11u2div4",
+    "text": "🌍 Div 4 – There are notable omissions or formatting errors in the RESEARCH OUTLINE or in-text citations."
+   },
+   {
+    "strand": "iv",
+    "level": "5",
+    "trigger": "\\y11u2div5",
+    "text": "🌍 Div 5 – sometimes cites sources correctly (but at times inconsistent) and provides a RESEARCH OUTLINE with formatting issues and/or one or more sources of limited credibility."
+   },
+   {
+    "strand": "iv",
+    "level": "6",
+    "trigger": "\\y11u2div6",
+    "text": "🌍 Div 6 – usually cites sources correctly (but at times inconsistent) and provides a complete RESEARCH OUTLINE."
+   },
+   {
+    "strand": "iv",
+    "level": "7",
+    "trigger": "\\y11u2div7",
+    "text": "🌍 Div 7 – The RESEARCH OUTLINE is complete, with correct use of in-text citations throughout, with minor issues or inconsistencies. All sources are credible."
+   },
+   {
+    "strand": "iv",
+    "level": "8",
+    "trigger": "\\y11u2div8",
+    "text": "🌍 Div 8 – The RESEARCH OUTLINE is complete, with correct and consistent use of in-text citations throughout AND correctly formatted. All sources are credible."
+   }
+  ]
  }
 ];
 })(typeof window !== "undefined" ? window : globalThis);
