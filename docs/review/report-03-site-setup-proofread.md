@@ -53,6 +53,13 @@ Table of Where / Current text / Suggested text / Why / Severity.
 
 1. Should the website's Google Fonts request stay? The site says "no tracking" about the extension, and it is true, but the page itself asks Google for fonts.
 
+<<<<<<< HEAD
+## Builder's Check (Filled In by the Builder)
+
+| # | Verdict | Reason |
+|---|---|---|
+| 1–17 | | |
+=======
 ## Builder's Check (Filled In by the Builder, 10 Dec 2026)
 
 | # | Verdict | Reason |
@@ -75,3 +82,4 @@ Table of Where / Current text / Suggested text / Why / Severity.
 | 16–17 | Rejected | Already fine. |
 
 Answer to the question: the Google Fonts request stays for now (Needs Mike if he wants it gone).
+>>>>>>> origin/main
