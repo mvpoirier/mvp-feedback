@@ -137,6 +137,22 @@ Extra sites are asked for with `chrome.permissions.request` only when the teache
 1. Is plain `http://` support wanted for school sites? (Finding 3.)
 2. Is it fine that Insert silently goes to the last supported box? (Finding 5.)
 
+<<<<<<< HEAD
+## Builder's Check (Filled In by the Builder)
+
+| # | Verdict | Reason |
+|---|---|---|
+| 1 | | |
+| 2 | | |
+| 3 | | |
+| 4 | | |
+| 5 | | |
+| 6 | | |
+| 7 | | |
+| 8 | | |
+| 9 | | |
+| 10 | | |
+=======
 ## Builder's Check (Filled In by the Builder, 10 Dec 2026)
 
 | # | Verdict | Reason |
@@ -153,3 +169,4 @@ Extra sites are asked for with `chrome.permissions.request` only when the teache
 | 10 | Later | Idea: mark allowed sites Chrome has removed. |
 
 Answers: plain `http://` is not wanted (default); Insert behaviour unchanged (default).
+>>>>>>> origin/main
