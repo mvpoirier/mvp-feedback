@@ -12,7 +12,7 @@ The builder writes the briefs and adds rows here. Reviewers take the next Open b
 | 04 | [Your Data Survives the 1.1.0 Update](brief-04-update-data-safety.md) | Checked (PR #25) | needs Chrome | High | Neon High · Opus 5.5 High | **Checked:** Start-up race (Crit C, picks, first install) and damaged Share File fixed in 1.2.2. |
 | 05 | [Keyboard Marking and the 1.2.x Side Panel](brief-05-keyboard-marking.md) | Open | needs Chrome | High | Neon High · Opus 5.5 High | Keys on MYP and DP IA, focus traps, Text Size, tidied Comments tab, drag reorder (1.2.0 to 1.2.1). |
 | 06 | [Insert in Real Google Docs and ManageBac](brief-06-google-docs-insert.md) | Open | needs Chrome and a Google account | High | Neon High · Opus 5.5 High | Comment, reply and edit boxes, body fall-back, other sites, ⌘Return. |
-| 07 | [Verify the 1.2.2 Fixes and the 1.2.3/1.2.4 Rubric](brief-07-verify-1-2-2.md) | Open | needs Chrome | High | Neon High · Opus 5.5 High | Upgrade from 1.2.1, star vs editor, damaged share file, Y11 U2 Physics Criteria D. |
+| 07 | [Verify the 1.2.2 Fixes and the 1.2.3/1.2.4 Rubric](brief-07-verify-1-2-2.md) | Done (PR #38) | needs Chrome | High | Neon High · Opus 5.5 High | Upgrade from 1.2.1, star vs editor, damaged share file, Y11 U2 Physics Criteria D. |
 
 ## Later (Not Yet Briefed)
 
