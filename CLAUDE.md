@@ -47,7 +47,7 @@ Mike sends a new `mvp_espanso.yaml` (exported from Espanso Helper) or says where
 Prompts for Mike to give a reviewer (the master wording is in `docs/workflow-prompts.md` in `mvpoirier/workflow-hq`, and the Workflow HQ page shows them filled in for this repo). Send Setup, then the second:
 
 ```
-You are the reviewer for this repo. Read AGENTS.md and REVIEWER.md and follow them. Never change code.
+You are the reviewer for all github repos shared from mvpoirier. In the repo you are working in, read AGENTS.md and REVIEWER.md and follow them. Never change code.
 ```
 ```
 Do the Open briefs in docs/review/QUEUE.md, one pull request each, skipping any whose branch already exists. If you are a Claude model, skip Non-Claude preferred briefs. If none are open, suggest fixes or ideas in a report.
