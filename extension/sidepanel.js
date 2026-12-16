@@ -10,7 +10,7 @@ const DEFAULT_SITES = [
   {name: "Toddle", pattern: "https://*.toddleapp.com/*"}
 ];
 const FAV = "\u0001fav";
-const PREFS0 = {addSpace: false, clearAfterInsert: true, critHeadings: true, gridInComments: false, textSize: "s"};
+const PREFS0 = {addSpace: false, autoClear: true, critHeadings: true, gridInComments: false, textSize: "s"};
 const TEXT_SIZES = [["s", "Small", 1], ["m", "Medium", 1.12], ["l", "Large", 1.25]];
 const EMPTY = "\u0001empty";   // the fold that holds groups with no comments at all
 const LEVEL_ICON = {D: "🔴", R: "🟡", M: "🟢"};   // DP IA levels from codes such as D1M
@@ -697,7 +697,7 @@ function renderRubrics(){
     box.append(row);
   }
   box.append(h("p", {class: "hint r-keys"}, "Keyboard: ", h("kbd", null, levels.length > 1 ? "1–" + Math.min(9, keyMax(levels)) : "1"), " pick a level · ", h("kbd", null, "↑ ↓"), " strand · ",
-    h("kbd", null, "← →"), " criterion · ", h("kbd", null, "0"), " clear · ", h("kbd", null, "⌘↩"), " Insert", h("br"), "Click the panel once first so it hears the keys."));
+    h("kbd", null, "← →"), " criterion · ", h("kbd", null, "0"), " clear · ", h("kbd", null, "⌘↩"), " Copy", h("br"), "Click the panel once first so it hears the keys."));
   renderTray();
   if (hoverKey) showPreview(box.querySelector(`[data-pv="${CSS.escape(hoverKey)}"]`));   // keep the preview after a click
 }
@@ -749,8 +749,10 @@ function renderTray(){
     fbOpen ? list : null,
     h("div", {class: "t-btns"},
       h("button", {class: "btn clear", disabled: !n, title: "Turn off every selected comment", onclick: clearRubric}, "✕ Clear"),
-      h("button", {class: "btn", disabled: !n, onclick: () => copy(rubricText(), "Copied. Press ⌘V to paste.")}, "Copy"),
-      h("button", {class: "btn primary", disabled: !n, onclick: insertRubric}, "Insert"))].filter(Boolean));
+      h("label", {class: "autoclear", title: "After Copy, turn off every selected comment so the next student starts fresh"},
+        h("input", {type: "checkbox", role: "switch", checked: !!prefs.autoClear, onchange: async e => { prefs = Object.assign({}, prefs, {autoClear: e.target.checked}); await chrome.storage.local.set({prefs}); }}),
+        h("span", null, "Auto-Clear")),
+      h("button", {class: "btn primary", disabled: !n, onclick: copyRubric}, "Copy"))].filter(Boolean));
 }
 /* ---------- hover preview: the comment under the mouse, in a strip that never covers it ---------- */
 let hoverKey = null;
@@ -775,7 +777,7 @@ function clearRubric(){
   picks.clear(); render();
   toast("Cleared.", {label: "Undo", run: () => { picks.clear(); for (const [k, id] of before) picks.set(k, id); render(); }});
 }
-// The open rubric and its picks survive closing the panel, until Clear or Insert.
+// The open rubric and its picks survive closing the panel, until Clear or Copy.
 function saveRubric(){
   if (!ready) return;
   const json = JSON.stringify({picks: [...picks], prog: rub.prog, crit: rub.crit});
@@ -790,10 +792,15 @@ async function loadRubric(){
   picks.clear(); for (const [k, id] of r.picks || []) if (byId(id)) picks.set(k, id);
   savedRubric = JSON.stringify(r);
 }
-async function insertRubric(){
-  const n = rubricPicks().length; if (!n) return;
-  const ok = await insert(rubricText(), `Inserted ${plural(n, "comment")}.`);
-  if (ok && prefs.clearAfterInsert){ picks.clear(); render(); }
+// Copy puts the Feedback comments on the clipboard; with Auto-Clear on, the picks are then turned off (Undo brings them back).
+async function copyRubric(){
+  if (!rubricPicks().length) return false;
+  const before = [...picks];
+  if (!prefs.autoClear) return copy(rubricText(), "Copied. Press ⌘V to paste.");
+  const ok = await copy(rubricText(), "Copied and cleared. Press ⌘V to paste.", false,
+    {label: "Undo", run: () => { picks.clear(); for (const [k, id] of before) picks.set(k, id); render(); }});
+  if (ok){ picks.clear(); render(); }
+  return ok;
 }
 
 /* ================================================================== *
@@ -836,7 +843,6 @@ function renderSetup(){
         h("button", {class: prefs.textSize === k ? "on" : "", "aria-pressed": String(prefs.textSize === k),
           onclick: async () => { prefs = Object.assign({}, prefs, {textSize: k}); applyTextSize(); await chrome.storage.local.set({prefs}); renderSetup(); }}, label)))),
     tg("addSpace", "Add a space after each inserted comment"),
-    tg("clearAfterInsert", "Clear rubric toggles after Insert"),
     tg("critHeadings", "Show criterion headings in Comments"),
     tg("gridInComments", "Also show rubric grid comments in Comments"),
     h("div", {class: "slabel"}, "Sites Allowed to Insert"),
@@ -845,7 +851,7 @@ function renderSetup(){
       extraSites.map(p => h("li", null, h("span", null, p.replace(/^https?:\/\//, "").replace(/\/\*$/, "")),
         h("button", {class: "btn ghost small", onclick: () => removeSite(p)}, "Remove")))),
     h("div", {class: "row"}, siteInput, h("button", {class: "btn small", onclick: () => allowSite(siteInput.value)}, "Allow Site")),
-    h("p", {class: "hint"}, "On other sites, Insert copies the comment instead, so you can paste it with ⌘V. Press ⌘⇧E to open or close MVP Feedback, and ⌘K to search. On the Rubrics tab, number keys pick a level, the arrow keys move between strands and criteria, and ⌘Return inserts.")));
+    h("p", {class: "hint"}, "On other sites, Insert copies the comment instead, so you can paste it with ⌘V. Press ⌘⇧E to open or close MVP Feedback, and ⌘K to search. On the Rubrics tab, number keys pick a level, the arrow keys move between strands and criteria, and ⌘Return copies the Feedback.")));
   const now = changes.find(c => c.version === VERSION);
   box.append(card2(`✨ What's New in ${VERSION}`,
     now ? h("ul", {class: "news"}, now.notes.map(n => h("li", null, n))) : h("p", {class: "muted"}, "Notes for this version are on GitHub."),
@@ -1303,6 +1309,22 @@ async function addBuiltInTasks(){
       addComments(p, {criterion: L.criterion, comments: k.comments.filter(c => c.strand === L.strand && ls.includes(c.level) && !filled.has(c.level))});
       changed = true;
     }
+    // A strand whose wording was changed later (such as Y11 U2 Div in 1.2.5): once, a comment that still has the old shipped text gets the new text.
+    // A comment the teacher edited, or one they deleted, is left alone.
+    for (const R of t.rewrittenStrands || []){
+      const key = t.id + "/" + R.criterion + "#" + R.strand + "@" + R.key;
+      if (done.has(key)) continue;
+      done.add(key);
+      const p = bank.programmes.find(x => x.task && x.task.id === t.id);
+      if (!p) continue;
+      const k = R.criterion === t.criterion ? t : more.find(x => x.criterion === R.criterion);
+      if (!k) continue;
+      for (const c of bank.comments){
+        if (c.programme !== p.name || c.criterion !== R.criterion || c.strand !== R.strand || !R.was[c.level]) continue;
+        const nw = k.comments.find(x => x.strand === R.strand && x.level === c.level);
+        if (nw && String(c.replace || "").trim() === R.was[c.level]){ c.replace = nw.text; changed = true; }
+      }
+    }
   }
   await chrome.storage.local.set({tasksAdded: [...done]});
   // 1.1.0: built-in task rubrics added before classes existed go into their class once
@@ -1373,6 +1395,7 @@ async function loadState(){
   const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId", "seenVersion"]);
   bank = s.bank ? normalise(s.bank) : null;
   prefs = Object.assign({}, PREFS0, s.prefs || {});
+  if (s.prefs && s.prefs.autoClear === undefined && s.prefs.clearAfterInsert === false) prefs.autoClear = false;   // 1.2.5: the old "clear after Insert" choice carries over
   applyTextSize();
   collapsed = s.collapsed || {}; extraSites = s.extraSites || []; years = s.years || {}; seedId = s.seedId || null;
   seenVersion = s.seenVersion || null;
@@ -1430,7 +1453,7 @@ function rubricKey(e){
   if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return;
   if ((e.metaKey || e.ctrlKey) && e.key === "Enter"){
     e.preventDefault();
-    insertRubric().then(() => { if (!picks.size){ kb = 0; hidePreview(); render(); } });   // ready for the next student
+    copyRubric().then(() => { if (!picks.size){ kb = 0; hidePreview(); render(); } });   // ready for the next student
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey || fbOpen) return;

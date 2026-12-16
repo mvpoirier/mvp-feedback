@@ -6,6 +6,7 @@
  * Each is added once to a bank; after that the teacher edits, duplicates or deletes it freely. A criterion added here later
  * is added once to a bank's existing copy too (see addBuiltInTasks in sidepanel.js).
  * "laterStrands" lists strands added to a task after its first release ({criterion, strand}); each is added once to existing copies the same way.
+ * "rewrittenStrands" lists strands whose wording was changed after release ({criterion, strand, key, was: {level: old text}}); once, a comment in an existing copy that still has the old text gets the new text, and one the teacher edited is left alone.
  * Y9 U2 Lab Design: Mike Poirier's task-specific clarifications for MYP 3 Criterion B (December 2024) and Criterion C (January 2023). */
 (function(root){
   root.TASK_RUBRICS = [
@@ -663,55 +664,72 @@
     "strand": "iv",
     "level": "1",
     "trigger": "\\y11u2div1",
-    "text": "🌍 Div 1 – RESEARCH OUTLINE is very incomplete, with few in-text citations present."
+    "text": "🌍 Div 1 – documents sources with some areas missing and incomplete, with limited success."
    },
    {
     "strand": "iv",
     "level": "2",
     "trigger": "\\y11u2div2",
-    "text": "🌍 Div 2 – RESEARCH OUTLINE provided, but missing in-text citations and/or some sources are not used in the text."
+    "text": "🌍 Div 2 – documents sources with some areas missing or incomplete."
    },
    {
     "strand": "iv",
     "level": "3",
     "trigger": "\\y11u2div3",
-    "text": "🌍 Div 3 – There are notable omissions and formatting errors in the RESEARCH OUTLINE and in-text citations. One or more sources of limited credibility."
+    "text": "🌍 Div 3 – sometimes documents sources correctly, with limitations."
    },
    {
     "strand": "iv",
     "level": "4",
     "trigger": "\\y11u2div4",
-    "text": "🌍 Div 4 – There are notable omissions or formatting errors in the RESEARCH OUTLINE or in-text citations."
+    "text": "🌍 Div 4 – sometimes documents sources correctly."
    },
    {
     "strand": "iv",
     "level": "5",
     "trigger": "\\y11u2div5",
-    "text": "🌍 Div 5 – sometimes cites sources correctly (but at times inconsistent) and provides a RESEARCH OUTLINE with formatting issues and/or one or more sources of limited credibility."
+    "text": "🌍 Div 5 – usually documents sources and research outline correctly, with some limitations."
    },
    {
     "strand": "iv",
     "level": "6",
     "trigger": "\\y11u2div6",
-    "text": "🌍 Div 6 – usually cites sources correctly (but at times inconsistent) and provides a complete RESEARCH OUTLINE."
+    "text": "🌍 Div 6 – usually documents sources and research outline correctly, with some minor issues and/or inconsistencies."
    },
    {
     "strand": "iv",
     "level": "7",
     "trigger": "\\y11u2div7",
-    "text": "🌍 Div 7 – The RESEARCH OUTLINE is complete, with correct use of in-text citations throughout, with minor issues or inconsistencies. All sources are credible."
+    "text": "🌍 Div 7 – documents sources and research outline completely, with some minor issues and/or inconsistencies."
    },
    {
     "strand": "iv",
     "level": "8",
     "trigger": "\\y11u2div8",
-    "text": "🌍 Div 8 – The RESEARCH OUTLINE is complete, with correct and consistent use of in-text citations throughout AND correctly formatted. All sources are credible."
+    "text": "🌍 Div 8 – documents sources and research outline completely."
    }
   ],
   "laterStrands": [
    {
     "criterion": "D: Reflecting on the impacts of science",
     "strand": "ii"
+   }
+  ],
+  "rewrittenStrands": [
+   {
+    "criterion": "D: Reflecting on the impacts of science",
+    "strand": "iv",
+    "key": "1.2.5",
+    "was": {
+        "1": "🌍 Div 1 – RESEARCH OUTLINE is very incomplete, with few in-text citations present.",
+        "2": "🌍 Div 2 – RESEARCH OUTLINE provided, but missing in-text citations and/or some sources are not used in the text.",
+        "3": "🌍 Div 3 – There are notable omissions and formatting errors in the RESEARCH OUTLINE and in-text citations. One or more sources of limited credibility.",
+        "4": "🌍 Div 4 – There are notable omissions or formatting errors in the RESEARCH OUTLINE or in-text citations.",
+        "5": "🌍 Div 5 – sometimes cites sources correctly (but at times inconsistent) and provides a RESEARCH OUTLINE with formatting issues and/or one or more sources of limited credibility.",
+        "6": "🌍 Div 6 – usually cites sources correctly (but at times inconsistent) and provides a complete RESEARCH OUTLINE.",
+        "7": "🌍 Div 7 – The RESEARCH OUTLINE is complete, with correct use of in-text citations throughout, with minor issues or inconsistencies. All sources are credible.",
+        "8": "🌍 Div 8 – The RESEARCH OUTLINE is complete, with correct and consistent use of in-text citations throughout AND correctly formatted. All sources are credible."
+    }
    }
   ]
  }
