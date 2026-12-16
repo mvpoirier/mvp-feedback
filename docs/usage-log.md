@@ -17,3 +17,4 @@ One line per finished Claude thread or session in this repo, newest at the botto
 | 2026-12-11 | Add Y11 MYP 5 Crit D rubric | Claude Sonnet 5.5 | medium | not shown in session | ok |
 | 2026-12-11 | Add Y11 MYP 5 Crit D rubric (Dii) | Claude Sonnet 5.5 | medium | not shown in session | ok |
 | 2026-12-16 | Add auto-clear toggle and update Y11 Div | Claude Sonnet 5.5 | medium | not shown in session | ok |
+| 2026-12-17 | Add auto-clear toggle and update Y11 Div (Insert back, 1.2.6) | Claude Sonnet 5.5 | medium | not shown in session | ok |

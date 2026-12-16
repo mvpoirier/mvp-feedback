@@ -7,6 +7,10 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.2.6 (2026-12-17)
+
+- Insert is back on the Rubrics tab, next to Copy, and ⌘Return inserts again. The **Auto-Clear** switch now applies to both: after a Copy or an Insert it turns off your picks, ready for the next student, and Undo brings them back.
+
 ## 1.2.5 (2026-12-16)
 
 - The Insert button is gone from the Rubrics tab. Copy is now the main button, and a new **Auto-Clear** switch beside it (on by default) turns off your picks after each Copy, ready for the next student. Undo brings them back. ⌘Return now copies. If you had turned off "Clear rubric toggles after Insert", Auto-Clear starts off too.
