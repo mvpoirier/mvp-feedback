@@ -7,6 +7,11 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.2.5 (2026-12-16)
+
+- The Insert button is gone from the Rubrics tab. Copy is now the main button, and a new **Auto-Clear** switch beside it (on by default) turns off your picks after each Copy, ready for the next student. Undo brings them back. ⌘Return now copies. If you had turned off "Clear rubric toggles after Insert", Auto-Clear starts off too.
+- Y11 U2 Physics Criteria D, strand Div (documenting sources and the research outline): all eight marks have new wording. Banks that still have the old Div comments get the new ones once; any you edited yourself are kept.
+
 ## 1.2.4 (2026-12-11)
 
 - Y11 U2 Physics Criteria D Research Project now has strand Dii (social implications of the safety feature, marks 1–8), written from the task sheet. It is added once to banks that already have the task, between Di and Diii.

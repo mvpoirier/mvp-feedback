@@ -789,21 +789,21 @@ matches:
   - trigger: \y11u2diii8
     replace: 🌍 Diii 8 – extensive and accurate use of vocabulary, terminology, equations, units, and PEEL paragraphs. Language use effectively communicates scientific concepts and ideas clearly and precisely.
   - trigger: \y11u2div1
-    replace: 🌍 Div 1 – RESEARCH OUTLINE is very incomplete, with few in-text citations present.
+    replace: 🌍 Div 1 – documents sources with some areas missing and incomplete, with limited success.
   - trigger: \y11u2div2
-    replace: 🌍 Div 2 – RESEARCH OUTLINE provided, but missing in-text citations and/or some sources are not used in the text.
+    replace: 🌍 Div 2 – documents sources with some areas missing or incomplete.
   - trigger: \y11u2div3
-    replace: 🌍 Div 3 – There are notable omissions and formatting errors in the RESEARCH OUTLINE and in-text citations. One or more sources of limited credibility.
+    replace: 🌍 Div 3 – sometimes documents sources correctly, with limitations.
   - trigger: \y11u2div4
-    replace: 🌍 Div 4 – There are notable omissions or formatting errors in the RESEARCH OUTLINE or in-text citations.
+    replace: 🌍 Div 4 – sometimes documents sources correctly.
   - trigger: \y11u2div5
-    replace: 🌍 Div 5 – sometimes cites sources correctly (but at times inconsistent) and provides a RESEARCH OUTLINE with formatting issues and/or one or more sources of limited credibility.
+    replace: 🌍 Div 5 – usually documents sources and research outline correctly, with some limitations.
   - trigger: \y11u2div6
-    replace: 🌍 Div 6 – usually cites sources correctly (but at times inconsistent) and provides a complete RESEARCH OUTLINE.
+    replace: 🌍 Div 6 – usually documents sources and research outline correctly, with some minor issues and/or inconsistencies.
   - trigger: \y11u2div7
-    replace: 🌍 Div 7 – The RESEARCH OUTLINE is complete, with correct use of in-text citations throughout, with minor issues or inconsistencies. All sources are credible.
+    replace: 🌍 Div 7 – documents sources and research outline completely, with some minor issues and/or inconsistencies.
   - trigger: \y11u2div8
-    replace: 🌍 Div 8 – The RESEARCH OUTLINE is complete, with correct and consistent use of in-text citations throughout AND correctly formatted. All sources are credible.
+    replace: 🌍 Div 8 – documents sources and research outline completely.
   - trigger: \y11u2dii1
     replace: 🌍 Dii 1 – outlines a social implication of the safety feature, with limited success.
   - trigger: \y11u2dii2
