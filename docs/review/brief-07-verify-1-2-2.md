@@ -1,6 +1,6 @@
 # Brief 07: Verify the 1.2.2 Fixes and the 1.2.3 and 1.2.4 Rubric
 
-**Suggested reviewer:** needs Chrome · **Effort:** High · **Run with:** Neon High · Opus 5.5 High · **Branch:** `review/07-verify-1-2-2` · **Output:** `docs/review/report-07-verify-1-2-2.md` · **Version to review:** `main` at 1.2.4
+**Suggested reviewer:** needs Chrome · **Effort:** High · **Run with:** Neon High · Opus Medium · **Branch:** `review/07-verify-1-2-2` · **Output:** `docs/review/report-07-verify-1-2-2.md` · **Version to review:** `main` at 1.2.4
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # Brief 05: Keyboard Marking and the 1.2.x Side Panel
 
-**Suggested reviewer:** needs Chrome · **Effort:** High · **Run with:** Neon High · Opus 5.5 High · **Branch:** `review/05-keyboard-marking` · **Output:** `docs/review/report-05-keyboard-marking.md` · **Version to review:** `main` (1.2.1, or newer if released)
+**Suggested reviewer:** needs Chrome · **Effort:** High · **Run with:** Neon High · Opus Medium · **Branch:** `review/05-keyboard-marking` · **Output:** `docs/review/report-05-keyboard-marking.md` · **Version to review:** `main` (1.2.1, or newer if released)
 
 ## Goal
 

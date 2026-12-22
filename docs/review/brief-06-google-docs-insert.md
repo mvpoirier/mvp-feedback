@@ -1,6 +1,6 @@
 # Brief 06: Insert in Real Google Docs and ManageBac
 
-**Suggested reviewer:** needs Chrome and a Google account · **Effort:** High · **Run with:** Neon High · Opus 5.5 High · **Branch:** `review/06-google-docs-insert` · **Output:** `docs/review/report-06-google-docs-insert.md` · **Version to review:** `main`
+**Suggested reviewer:** needs Chrome and a Google account · **Effort:** High · **Run with:** Neon High · Opus Medium · **Branch:** `review/06-google-docs-insert` · **Output:** `docs/review/report-06-google-docs-insert.md` · **Version to review:** `main`
 
 ## Goal
 
