@@ -62,7 +62,7 @@
 
 | # | Verdict | Reason |
 |---|---|---|
-| 1 | Confirmed / Rejected / Needs Mike | |
-| 2 | Confirmed / Rejected / Needs Mike | |
-| 3 | Confirmed / Rejected / Needs Mike | |
-| 4 | Confirmed / Rejected / Needs Mike | |
+| 1 | Confirmed | Fixed in 1.2.7: messages sit above the bar. |
+| 2 | Confirmed | Planned for 1.3.0. |
+| 3 | Confirmed | Overflows by 1 px at Large. Planned for 1.3.0. |
+| 4 | Confirmed | Planned for 1.3.0. |

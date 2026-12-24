@@ -57,6 +57,6 @@
 
 | # | Verdict | Reason |
 |---|---|---|
-| 1 | Confirmed / Rejected / Needs Mike | |
-| 2 | Confirmed / Rejected / Needs Mike | |
-| 3 | Confirmed / Rejected / Needs Mike | |
+| 1 | Confirmed | Fixed in 1.2.7: bank file corrected, and existing banks repaired once. |
+| 2 | Confirmed | Fixed in 1.2.7: now "Import File…". |
+| 3 | Rejected | Taken from Mike's task sheet, so the wording stays. |
