@@ -154,9 +154,25 @@ function normalise(b){
   for (const id of favIds) if (!out.favOrder.includes(id)) out.favOrder.push(id);
   return out;
 }
+let base = null;          // the bank as last loaded or saved here (see RT.merge3)
+// Bring in what the Rubric Editor or another window stored since then. The Undo step gets it too.
+function absorb(stored){
+  if (!stored || !bank || !base || stored.updatedAt <= base.updatedAt) return false;
+  const theirs = normalise(stored);
+  if (undoSnap) undoSnap = JSON.stringify(RT.merge3(base, JSON.parse(undoSnap), theirs));
+  rub.prog = RT.renames(base, theirs).get(rub.prog) || rub.prog;   // the rubric on show was renamed there
+  RT.absorb(bank, base, theirs);
+  base = JSON.parse(JSON.stringify(theirs));
+  return true;
+}
 async function save(){
-  bank.updatedAt = Date.now();
-  await chrome.storage.local.set({bank});
+  await RT.locked(async () => {
+    const {bank: stored} = await chrome.storage.local.get("bank");
+    absorb(stored);
+    bank.updatedAt = Math.max(Date.now(), ((base && base.updatedAt) || 0) + 1);
+    base = JSON.parse(JSON.stringify(bank));
+    await chrome.storage.local.set({bank});
+  });
 }
 const progByName = name => bank && bank.programmes.find(p => p.name === name);
 const byId = id => bank && bank.comments.find(c => c.id === id);
@@ -422,7 +438,7 @@ function yearSwitch(p){
 /* ---------- dialogs ---------- */
 function openDialog(title, body, buttons, onSubmit){
   const form = $("#dlgForm");
-  form.replaceChildren(h("h3", null, title), ...body,
+  form.replaceChildren(h("h3", null, title), ...body.filter(Boolean),
     h("div", {class: "dlg-foot"}, buttons));
   form.onsubmit = async e => {
     e.preventDefault();
@@ -535,6 +551,9 @@ function openGroup(p){
         p[key] = s;
       }
       if (p.critLevels && !Object.keys(p.critLevels).length) delete p.critLevels;
+      for (const x of bank.programmes) if (x.task && x.task.base === old) x.task.base = n;   // its task rubrics stay linked
+      if (rub.prog === old) rub.prog = n;
+      if (renamed[rub.crit] && rub.prog === n) rub.crit = renamed[rub.crit];
       p.name = n; p.criteria = list;
       if (old !== n){
         if (old in collapsed){ collapsed = Object.assign({}, collapsed, {[n]: collapsed[old]}); delete collapsed[old]; }
@@ -598,7 +617,7 @@ async function insert(text, okMsg, undo){   // true: inserted; "copied": could n
     const t = text + (prefs.addSpace ? " " : "");
     const res = await ehInsertIntoPage(t);
     if (res.ok){ toast(okMsg || "Inserted.", undo); return true; }
-    const action = res.reason === "site" ? {label: "Setup", run: () => showTab("setup")} : null;
+    const action = [undo, res.reason === "site" ? {label: "Setup", run: () => showTab("setup")} : null].filter(Boolean);
     const copied = await copy(t, FALLBACK[res.reason] || FALLBACK.refused, true, action);
     return copied ? "copied" : false;
   } finally { busy = false; }
@@ -607,17 +626,30 @@ async function insert(text, okMsg, undo){   // true: inserted; "copied": could n
 let toastTimer;
 function toast(msg, action, warn){
   const t = $("#toast"); t.replaceChildren(h("span", null, msg));
-  if (action) t.append(h("button", {onclick: () => { t.classList.remove("show"); action.run(); }}, action.label));
+  const actions = [action || []].flat();   // one button or several
+  for (const a of actions) t.append(h("button", {onclick: () => { t.classList.remove("show"); a.run(); }}, a.label));
   t.classList.toggle("warn", !!warn); t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), action ? 8000 : warn ? 6000 : 1800);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), actions.length ? 8000 : warn ? 6000 : 1800);
 }
 
 /* ================================================================== *
  *  RUBRICS: tap a level on each strand to turn its comment on
  * ================================================================== */
 const pickKey = (prog, crit, strand) => prog + "\u0000" + crit + "\u0000" + strand;
+// A picked comment can be renamed, moved to another strand or taken off the grid (here or in the Rubric Editor): its pick follows it.
+function followPicks(){
+  const moved = [];
+  for (const [k, id] of picks){
+    const c = byId(id), p = c && progByName(c.programme);
+    if (!c || !FB.isGridComment(c, p)){ picks.delete(k); continue; }
+    const now = pickKey(c.programme, c.criterion, c.strand);
+    if (now !== k){ picks.delete(k); moved.push([now, id]); }
+  }
+  for (const [k, id] of moved) if (!picks.has(k)) picks.set(k, id);
+}
 function rubricPicks(){
   if (!bank) return [];
+  followPicks();
   const out = [];
   for (const [k, id] of picks){
     const c = byId(id);
@@ -754,6 +786,8 @@ function renderTray(){
         h("span", null, "Auto-Clear")),
       h("button", {class: "btn", disabled: !n, onclick: copyRubric}, "Copy"),
       h("button", {class: "btn primary", disabled: !n, onclick: insertRubric}, "Insert"))].filter(Boolean));
+  // messages sit just above the Feedback bar, so it can still be tapped
+  document.body.style.setProperty("--toast-up", (fbOpen ? 58 : tray.offsetHeight + 6) + "px");
 }
 /* ---------- hover preview: the comment under the mouse, in a strip that never covers it ---------- */
 let hoverKey = null;
@@ -835,7 +869,7 @@ function renderSetup(){
     h("p", {class: "hint"}, "The backup keeps groups, order, stars, grids, classes and tasks. The .yml opens in Espanso and in the Espanso Helper web app. Comments without a shortcut get one like \\mvp1 so Espanso can load them.")));
   box.append(card2("📥 Import",
     h("p", {class: "muted"}, "From an MVP Feedback backup, an Espanso .yml, or a file exported by the Espanso Helper web app (you choose Merge or Replace next). A task rubric a colleague shared is added as a new task."),
-    h("p", null, h("button", {class: "btn", onclick: () => $("#file").click()}, "Import a Shared Rubric…"))));
+    h("p", null, h("button", {class: "btn", onclick: () => $("#file").click()}, "Import File…"))));
   const grids = bank ? bank.programmes.filter(p => !p.task) : [];   // task rubrics are edited in the Rubric Editor
   box.append(card2("📝 Rubric Grids",
     h("p", {class: "muted"}, "A grid gives a group strands (rows) and levels (columns) for the Rubrics tab. To build or change task rubrics and classes, use the Rubric Editor."),
@@ -1134,6 +1168,8 @@ function openGrid(p){
   const L = h("input", {type: "text", value: FB.levels(p).join(", "), placeholder: "1–2, 3–4, 5–6, 7–8"});
   const Y = h("input", {type: "text", value: FB.years(p).join(", "), placeholder: "Optional, for example: MYP 3, MYP 5"});
   const rows = p.criteria.map(cr => [cr, h("input", {type: "text", value: FB.strands(p, cr).join(", "), placeholder: "Strands, for example: i, ii, iii"})]);
+  const warn = h("p", {class: "hint warn", role: "alert", hidden: true});
+  let warned = "";
   const myp = FB.gridMYP(p), coded = FB.gridFromCodes(p, bank.comments);
   openDialog(`Rubric Grid: ${p.name}`, [
     field("Levels (columns)", L, "Separate with commas, lowest first."),
@@ -1147,16 +1183,38 @@ function openGrid(p){
     coded ? h("p", null, h("button", {type: "button", class: "btn small", onclick: async () => {
       $("#dlg").close(); applyCodes(p, coded); await save(); render();
       toast(`Grid filled from your codes: ${plural(coded.assign.length, "comment")} placed in their cells.`);
-    }}, "Fill In From Codes (like D1M)"), h("span", {class: "hint"}, "Reads codes such as D1M at the start of a comment: strand D1, level M.")) : null],
+    }}, "Fill In From Codes (like D1M)"), h("span", {class: "hint"}, "Reads codes such as D1M at the start of a comment: strand D1, level M.")) : null, warn],
     [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Save Grid", "ok", "primary")],
     async () => {
       const split = s => [...new Set(s.split(",").map(x => x.trim()).filter(Boolean))];
       const levels = split(L.value), ys = split(Y.value), strands = {};
       for (const [cr, inp] of rows){ const v = split(inp.value); if (v.length) strands[cr] = v; }
+      // a name typed differently in the same place is a rename, so its comments move with it
+      const moves = (was, now) => { const m = {}; if (was.length === now.length) was.forEach((x, i) => { if (!now.includes(x) && !was.includes(now[i])) m[x] = now[i]; }); return m; };
+      const mine = bank.comments.filter(c => c.programme === p.name), onGrid = mine.filter(c => FB.isGridComment(c, p));
+      const lv = moves(p.levels || [], levels), ym = moves(FB.years(p), ys), sm = {};
+      for (const cr of p.criteria) sm[cr] = moves(FB.strands(p, cr), strands[cr] || []);
+      const own = cr => !!(p.critLevels && p.critLevels[cr]);   // a criterion with its own columns keeps them
+      const next = c => ({strand: (sm[c.criterion] || {})[c.strand] || c.strand, level: own(c.criterion) ? c.level : lv[c.level] || c.level, year: c.year && (ym[c.year] || c.year)});
+      const lost = onGrid.filter(c => { const x = next(c);
+        return !(strands[c.criterion] || []).includes(x.strand) || !(own(c.criterion) ? FB.levels(p, c.criterion) : levels).includes(x.level) || (x.year && ys.length && !ys.includes(x.year)); }).length;
+      const key = JSON.stringify([levels, ys, strands]);
+      if (lost && warned !== key){   // say so first; pressing Save Grid again goes ahead
+        warned = key; warn.hidden = false;
+        warn.textContent = `${plural(lost, "comment")} would no longer fit the grid. Press Save Grid again to go ahead, or change the names back.`;
+        return true;
+      }
+      remember();
+      for (const c of mine){
+        const x = next(c);
+        if (c.strand) c.strand = x.strand;
+        if (c.level) c.level = x.level;
+        if (c.year) c.year = x.year;
+      }
       if (levels.length) p.levels = levels; else delete p.levels;
       if (Object.keys(strands).length) p.strands = strands; else delete p.strands;
       if (ys.length) p.years = ys; else delete p.years;
-      await save(); render(); toast(FB.hasGrid(p) ? "Grid saved. It shows in the Rubrics tab." : "Saved. A grid needs levels and at least one criterion's strands.");
+      await save(); render(); toast(FB.hasGrid(p) ? "Grid saved. It shows in the Rubrics tab." : "Saved. A grid needs levels and at least one criterion's strands.", {label: "Undo", run: undoLast});
     });
 }
 
@@ -1176,7 +1234,7 @@ function rubricMenu(e, p){
     item(p.task ? "New Task Rubric…" : "New Task Rubric From This…", () => newTask(p.task ? {cls: RT.classOf(p), base: p.task.base, year: p.task.year} : {base: p.name, year: yearFor(p)})),
     p.task ? item("Duplicate…", () => duplicateRubric(p)) : null,
     item("Paste a Table…", () => pasteTable(p.task ? p : null)),
-    p.task ? item("Share File", () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import a Shared Rubric."); }) : null,
+    p.task ? item("Share File", () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import File."); }) : null,
     p.task ? null : item("Edit Rows and Columns", () => openGrid(p)),
     p.task ? item("Delete Task Rubric", () => deleteGroup(p, bank.comments.filter(c => c.programme === p.name).length), "danger") : null);
   btn.closest(".r-row").append(m); btn.setAttribute("aria-expanded", "true");
@@ -1349,6 +1407,32 @@ async function addBuiltInTasks(){
   if (changed) await save();
 }
 
+// 1.2.7, once: versions 1.2.3 to 1.2.6 filed the built-in Y11 U2 comments under "Other" on a new install, leaving that rubric empty.
+// They move into their cells with any edits kept. A cell that already has a comment is left alone.
+async function fileY11Comments(){
+  if (!bank || !Array.isArray(window.TASK_RUBRICS)) return;
+  const {y11Filed} = await chrome.storage.local.get("y11Filed");
+  if (y11Filed) return;
+  const t = window.TASK_RUBRICS.find(x => x.id === "y11u2-physics-research");
+  const p = t && bank.programmes.find(x => x.task && x.task.id === t.id);
+  let changed = false;
+  if (p && p.criteria.includes(t.criterion)){
+    const at = new Map(t.comments.map(c => [c.trigger, c])), ss = FB.strands(p, t.criterion), ls = FB.levels(p, t.criterion);
+    const free = k => ss.includes(k.strand) && ls.includes(k.level) && !bank.comments.some(c => FB.inCell(c, p, t.criterion, k.strand, k.level));
+    for (const c of bank.comments){
+      const k = c.programme === "Other" && !c.strand && c.triggers.map(x => at.get(x)).find(Boolean);
+      if (k && free(k)){ c.programme = p.name; c.criterion = t.criterion; c.strand = k.strand; c.level = k.level; changed = true; }
+    }
+    // the whole rubric is empty (Other was deleted): put the built-in comments back
+    if (!bank.comments.some(c => c.programme === p.name)){
+      for (const k of t.comments) if (free(k)){ bank.comments.push(cleanComment({triggers: [k.trigger], replace: k.text, programme: p.name, criterion: t.criterion, strand: k.strand, level: k.level})); changed = true; }
+    }
+    if (changed && !bank.comments.some(c => c.programme === "Other")) bank.programmes = bank.programmes.filter(x => x.name !== "Other" || x.criteria.length);
+  }
+  if (changed) await save();
+  await chrome.storage.local.set({y11Filed: true});
+}
+
 /* ---------- DP IA style grids from codes such as "🔴 D1D🎨 - …" ---------- */
 function applyCodes(p, g){
   p.levels = g.levels;
@@ -1401,9 +1485,9 @@ async function repairBuiltInGrids(){
 }
 
 /* ---------- start ---------- */
-async function loadState(){
+async function loadState(keepBank){
   const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId", "seenVersion"]);
-  bank = s.bank ? normalise(s.bank) : null;
+  if (!keepBank || !bank){ bank = s.bank ? normalise(s.bank) : null; base = bank && JSON.parse(JSON.stringify(bank)); }
   prefs = Object.assign({}, PREFS0, s.prefs || {});
   if (s.prefs && s.prefs.autoClear === undefined && s.prefs.clearAfterInsert === false) prefs.autoClear = false;   // 1.2.5: the old "clear after Insert" choice carries over
   applyTextSize();
@@ -1422,10 +1506,15 @@ chrome.storage.onChanged.addListener(async (ch, area) => {
   if (area !== "local" || !ready) return;   // start-up writes its own keys; reloading then would drop what it just added
   if (Object.keys(ch).every(k => k === "lastTab" || k === "rubricState")) return;   // only the open tab or rubric picks were saved
   // another MVP Feedback window changed something
-  if (ch.bank && ch.bank.newValue && bank && ch.bank.newValue.updatedAt === bank.updatedAt) return;
-  if (document.querySelector("dialog[open]") || drag) return;
-  await loadState(); render();
+  if (ch.bank && bank && base && !absorb(ch.bank.newValue) && Object.keys(ch).length === 1) return;   // our own save, or one already brought in
+  if (document.querySelector("dialog[open]") || drag){ stale = true; return; }
+  await loadState(true); render();
 });
+// a change that arrived while a dialog was open or something was being dragged shows once that ends
+let stale = false;
+const catchUp = async () => { if (stale && !document.querySelector("dialog[open]")){ stale = false; await loadState(true); render(); } };
+document.addEventListener("close", catchUp, true);
+document.addEventListener("dragend", () => setTimeout(catchUp));
 
 $("#q").addEventListener("input", e => { q = e.target.value; renderList(); });
 $("#q").addEventListener("keydown", e => {
@@ -1528,11 +1617,17 @@ setInterval(() => { if (tab === "setup" && !document.querySelector("dialog[open]
   if ((!bank || !bank.comments.length && !bank.programmes.length) && seed){
     seedId = seed.id;
     bank = normalise(Object.assign({}, seed, {source: "download", name: seed.from}));
-    await chrome.storage.local.set({bank, seedId});
+    await chrome.storage.local.set({seedId}); await save();
   }
   await autoGrids();
   await repairBuiltInGrids();
   await addBuiltInTasks();
+  await fileY11Comments();
+  // a built-in bank with nothing you don't already have needs no "newer bank" notice
+  if (bank && seed && seed.builtIn && newSeed()){
+    const have = new Set(bank.comments.map(c => textKey(c.replace)));
+    if (seed.comments.every(c => have.has(textKey(c.replace)))){ seedId = seed.id; await chrome.storage.local.set({seedId}); }
+  }
   await loadRubric();
   ready = true;
   const {lastTab} = await chrome.storage.local.get("lastTab");

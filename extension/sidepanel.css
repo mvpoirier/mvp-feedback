@@ -161,7 +161,7 @@ dialog p{margin:0}
 .toast.warn{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn)}
 .toast span{flex:1}
 .toast button{border:0;background:transparent;color:inherit;font-weight:700;text-decoration:underline;padding:2px 4px;white-space:nowrap}
-#pRubrics:not([hidden]) ~ #toast{bottom:58px}
+#pRubrics:not([hidden]) ~ #toast{bottom:var(--toast-up, 102px)}
 .r-row{position:relative}
 .r-row .menu.pop{top:100%}
 .icon.big{font-size:18px;padding:0 6px}
