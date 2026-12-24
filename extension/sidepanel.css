@@ -137,6 +137,7 @@ kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-bottom-width
 .scard.notice{border-color:var(--accent);background:var(--accent-soft)}
 .scard h4{margin:0 0 6px;font-size:13px}
 .scard p{margin:6px 0}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
 .news{margin:4px 0;padding-left:18px}
 .news li{margin:3px 0}
 .glist,.sites{list-style:none;padding:0;margin:6px 0 0}

@@ -438,7 +438,7 @@
   // Paste a Table: into a new task, or into the current task as a criterion
   RT.pasteDialog = (bank, target, done, toast, before) => {
     let table = null;
-    const area = h("div", {class: "rt-paste", contenteditable: "true", "data-ph": "Click here and press ⌘V to paste a rubric table from Google Docs, Sheets or Word."});
+    const area = h("div", {class: "rt-paste", contenteditable: "true", "data-ph": RT.keys("Click here and press ⌘V to paste a rubric table from Google Docs, Sheets or Word.")});
     const preview = h("p", {class: "hint"}, "The first row is the levels (1, 2, 3… or 1–2, 3–4…). The first column is the strands (i, ii, iii…).");
     area.addEventListener("paste", e => {
       e.preventDefault();
@@ -473,6 +473,38 @@
       const k = RT.applyTable(bank, p, cr, table);
       done(p, cr, k);
     }, {wide: true});
+  };
+
+  /* ---------- shortcuts: ⌘ on a Mac, Ctrl everywhere else ---------- */
+  RT.MAC = typeof navigator === "undefined" || /Mac/i.test(navigator.platform || "");
+  RT.keys = text => RT.MAC ? text : text.replace(/⌘⇧/g, "Ctrl+Shift+").replace(/⌘(Return|↩)/g, "Ctrl+Enter").replace(/⌘/g, "Ctrl+");
+  RT.cmd = e => RT.MAC ? e.metaKey : e.ctrlKey;
+
+  /* ---------- earlier copies of the bank, kept in Chrome next to it ---------- */
+  // One from before the first change of each day, and one from before each big change (a merge, a replace, a deleted group).
+  const DAYS = 6, BIG = 5, COPY_SIZE = 4e6;   // Chrome allows about 10 MB in all
+  const dayOf = t => new Date(t).toDateString();
+  RT.keepCopy = async (bank, why) => {
+    if (!bank || !(bank.comments || []).length) return;
+    try {
+      const {copies = []} = await chrome.storage.local.get("copies");
+      if (copies.length && copies[0].bank.updatedAt === bank.updatedAt) return;   // the newest copy is this very bank
+      const list = [{at: Date.now(), why, bank: JSON.parse(JSON.stringify(bank))}, ...copies];
+      const daily = list.filter(c => c.why === "day").slice(0, DAYS), big = list.filter(c => c.why !== "day").slice(0, BIG);
+      const keep = list.filter(c => daily.includes(c) || big.includes(c));
+      while (keep.length > 1 && JSON.stringify(keep).length > COPY_SIZE) keep.pop();
+      await chrome.storage.local.set({copies: keep});
+    } catch (e){ console.warn("MVP Feedback: could not keep a copy", e); }   // the change itself still goes ahead
+  };
+  let copyDay = "";
+  RT.dailyCopy = async stored => {
+    const today = dayOf(Date.now());
+    if (copyDay === today) return;
+    const {copyDay: last} = await chrome.storage.local.get("copyDay");
+    copyDay = today;
+    if (last === today) return;
+    await RT.keepCopy(stored, "day");
+    await chrome.storage.local.set({copyDay: today}).catch(() => {});
   };
 
   root.RT = RT;

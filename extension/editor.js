@@ -1,7 +1,7 @@
 "use strict";
 /* MVP Feedback's full-page Rubric Editor: classes, task rubrics and general rubrics, one cell per comment.
  * It edits the same bank as the side panel (chrome.storage.local "bank"), so changes show there straight away.
- * Nothing leaves this Mac. */
+ * Nothing leaves this computer. */
 
 const h = RT.h;
 const $ = s => document.querySelector(s);
@@ -42,8 +42,10 @@ function save(now){
   clearTimeout(saveTimer); dirty = true;
   const go = () => RT.locked(async () => {
     const {bank: stored} = await chrome.storage.local.get("bank");
+    await RT.dailyCopy(stored);
     const more = absorb(stored);
-    await store();
+    try { await store(); }
+    catch (e){ dirty = true; toast("Chrome could not save that change. Export a backup under Setup in the side panel now, so nothing is lost.", null, true); }
     if (more) refresh();
   });
   if (now) go(); else saveTimer = setTimeout(go, 350);
@@ -93,7 +95,7 @@ function renderSide(){
   out.push(h("button", {class: "add top", onclick: newClass}, "+ New Class"));
   out.push(h("button", {class: "add top", onclick: () => pasteTable(null)}, "+ Paste a Table…"));
   out.push(h("button", {class: "add top", onclick: () => $("#file").click()}, "Import a Shared Rubric…"));
-  out.push(h("div", {class: "foot muted"}, "Changes save as you type and show straight away in the side panel. ⌘Z undoes. Your rubrics stay in Chrome on this Mac."));
+  out.push(h("div", {class: "foot muted"}, RT.keys("Changes save as you type and show straight away in the side panel. ⌘Z undoes. Your rubrics stay in Chrome on this computer.")));
   side.replaceChildren(...out);
 }
 
@@ -130,7 +132,7 @@ function render(){
       FB.years(p).map(y => h("button", {class: y === yr ? "on" : "", onclick: () => { viewYear[p.name] = y; render(); }}, y))));
   }
   top.append(...[h("span", {class: "sp"}),
-    h("button", {class: "btn", title: "Undo the last change (⌘Z)", onclick: undoLast}, "↶ Undo"),
+    h("button", {class: "btn", title: RT.keys("Undo the last change (⌘Z)"), onclick: undoLast}, "↶ Undo"),
     p.task ? h("button", {class: "btn", onclick: () => duplicate(p)}, "Duplicate") : h("button", {class: "btn", onclick: () => newTask({base: p.name, year: yr})}, "New Task Rubric From This"),
     p.task ? h("button", {class: "btn", onclick: () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import File in MVP Feedback."); }}, "Share File") : null,
     p.task ? h("button", {class: "btn danger", onclick: () => deleteTask(p)}, "Delete") : null].filter(Boolean));
@@ -409,7 +411,7 @@ async function reload(){
 function noBank(){
   $("#side").replaceChildren();
   $("#main").replaceChildren(h("div", {class: "empty-main"}, h("h2", null, "Rubric Editor"),
-    h("p", {class: "muted"}, "Open MVP Feedback in the side panel once first (⌘⇧E), so your comment bank is set up. Then come back here.")));
+    h("p", {class: "muted"}, RT.keys("Open MVP Feedback in the side panel once first (⌘⇧E), so your comment bank is set up. Then come back here."))));
 }
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area === "local" && ch.prefs) applyTextSize(ch.prefs.newValue);
@@ -426,7 +428,7 @@ function refresh(){
 }
 document.addEventListener("keydown", e => {
   const a = document.activeElement;
-  if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === "z" && !(a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")) && !document.querySelector("dialog[open]")){
+  if (RT.cmd(e) && !e.shiftKey && e.key.toLowerCase() === "z" && !(a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")) && !document.querySelector("dialog[open]")){
     e.preventDefault(); undoLast();
   }
 });

@@ -23,6 +23,7 @@ const server = http.createServer((req, res) => {
 
 const version = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'), 'utf8')).version;
 const stub = `(() => {
+  Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' });   // show ⌘, not Ctrl
   const store = {};
   window.chrome = {
     runtime: { getManifest: () => ({ version: ${JSON.stringify(version)} }), getURL: p => '/' + p },

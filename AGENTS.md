@@ -35,7 +35,7 @@ The **prompt decides the role, not the model**.
 
 ## Checks
 
-No build step and no test suite. Load `extension/` in Chrome (`chrome://extensions`, Developer mode, Load unpacked), then try Comments, Rubrics and Setup, including import, export and Insert in a Google Doc comment. Check the side panel's console for errors.
+No build step. `node tools/test.js` runs the browser checks on the real extension (about 15 seconds; needs Playwright). Add a check there when you fix a bug. For anything it does not cover, load `extension/` in Chrome (`chrome://extensions`, Developer mode, Load unpacked), then try Comments, Rubrics and Setup, including import, export and Insert in a Google Doc comment. Check the side panel's console for errors.
 
 ## Branches and Files
 
