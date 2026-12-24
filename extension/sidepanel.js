@@ -541,7 +541,7 @@ function openEdit(c, presetProg, preset){
       if (!t.trim()){ toast("Type the comment first.", null, true); return true; }
       const target = c || {id: uid(), triggers: [], label: "", heading: "", tags: []};
       const moved = isNew || target.programme !== prog.value || target.criterion !== crit.value;
-      target.replace = t;
+      target.replace = t; reworded.delete(target.id);
       if (strand.value && level.value && !gridRow.hidden){ target.strand = strand.value; target.level = level.value; } else { delete target.strand; delete target.level; }
       if (year.value && !yearRow.hidden) target.year = year.value; else delete target.year;
       if (moved){
@@ -707,6 +707,7 @@ function rubricPicks(){
     if (!c){ picks.delete(k); continue; }
     out.push(c);
   }
+  for (const id of reworded.keys()) if (!out.some(c => c.id === id)) reworded.delete(id);   // no longer picked
   const order = new Map(bank.comments.map((c, i) => [c, i]));
   return FB.sort(out, bank.programmes, c => order.get(c));
 }
@@ -793,7 +794,23 @@ function fitName(){
   full.hidden = ctx.measureText(s.selectedOptions[0].textContent).width <= s.offsetWidth - 42;   // 42: its padding and arrow
 }
 window.addEventListener("resize", fitName);
-function rubricText(){ return rubricPicks().map(c => c.replace.trim()).join("\n\n"); }   // a blank line between strand comments
+// Just This Time: a picked comment reworded for one student. It is kept in memory only and never stored, because it could name a student.
+const reworded = new Map();   // comment id -> the wording for this student
+const textOf = c => (reworded.has(c.id) ? reworded.get(c.id) : c.replace).trim();
+function openReword(c){
+  const text = h("textarea", {rows: "6", required: true, "aria-label": "Wording for this student"}, textOf(c));
+  openDialog("Reword Comment", [field("Wording for this student", text, "Just This Time is never saved. It is forgotten when you Clear, Copy, Insert or close the panel, and your bank stays the same."),
+    h("p", {class: "hint"}, "To change it for every student: ", h("button", {class: "link", type: "submit", value: "bank"}, "Edit My Bank…"))],
+    [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Just This Time", "ok", "primary")],
+    async which => {
+      if (which === "bank"){ setTimeout(() => openEdit(c)); return; }
+      const t = text.value.trim();
+      if (!t){ toast("Type the wording first, or use ✕ to take the comment out.", null, true); return true; }
+      if (t === c.replace.trim()) reworded.delete(c.id); else reworded.set(c.id, t);
+      renderTray();
+    });
+}
+function rubricText(){ return rubricPicks().map(textOf).join("\n\n"); }   // a blank line between strand comments
 function critTitle(crit){ const L = FB.letter(crit); return L ? "Criterion " + L : crit; }
 // A best-fit hint: the average position of the chosen strand levels in this rubric's level list. The teacher decides the mark.
 function suggestedLevel(p, chosen){
@@ -821,8 +838,9 @@ function renderTray(){
       hint ? h("span", {class: "fb-mark", title: "A best-fit hint from the average of the strand levels you picked. You decide the mark."}, "about " + hint) : null));
     for (const c of g.items){
       list.append(h("div", {class: "fb-item"},
-        h("span", null, c.replace.trim()),
-        h("button", {class: "icon", title: "Edit this comment", "aria-label": "Edit this comment", onclick: () => openEdit(c)}, "✎"),
+        h("span", null, reworded.has(c.id) ? h("b", {class: "chip"}, "Just This Time") : null, textOf(c)),
+        reworded.has(c.id) ? h("button", {class: "icon", title: "Back to the wording in your bank", "aria-label": "Back to the wording in your bank", onclick: () => { reworded.delete(c.id); renderTray(); }}, "↺") : null,
+        h("button", {class: "icon", title: "Reword this comment", "aria-label": "Reword this comment", onclick: () => openReword(c)}, "✎"),
         h("button", {class: "icon", title: "Remove this comment", "aria-label": "Remove this comment", onclick: () => {
           for (const [k, id] of picks) if (id === c.id) picks.delete(k);
           render();
@@ -857,7 +875,7 @@ function showPreview(b, avoid){
   hoverKey = b.dataset.pv;
   const {cell, idx, label} = b._pv, c = idx >= 0 ? cell[idx] : cell[0];
   const what = idx < 0 ? "tap to pick" : idx + 1 < cell.length ? "on · tap for the next one" : "on · tap to turn off";
-  pv.replaceChildren(h("span", {class: "k"}, `Preview · ${label}` + (cell.length > 1 ? ` (${(idx >= 0 ? idx : 0) + 1} of ${cell.length})` : "") + ` · ${what}`), c.replace.trim());
+  pv.replaceChildren(h("span", {class: "k"}, `Preview · ${label}` + (cell.length > 1 ? ` (${(idx >= 0 ? idx : 0) + 1} of ${cell.length})` : "") + ` · ${what}`), idx >= 0 ? textOf(c) : c.replace.trim());
   pv.hidden = false;
   // sit just above the Feedback bar, unless that would cover the button under the mouse
   pv.style.top = ""; pv.style.bottom = ($("#tray").offsetHeight + 6) + "px";
@@ -868,9 +886,10 @@ function showPreview(b, avoid){
 function hidePreview(){ hoverKey = null; $("#preview").hidden = true; }
 
 function clearRubric(){
-  const before = [...picks]; if (!before.length) return;
+  if (!picks.size) return;
+  const undo = undoClear();
   picks.clear(); render();
-  toast("Cleared.", {label: "Undo", run: () => { picks.clear(); for (const [k, id] of before) picks.set(k, id); render(); }});
+  toast("Cleared.", undo);
 }
 // The open rubric and its picks survive closing the panel, until Clear, Copy or Insert.
 function saveRubric(){
@@ -889,12 +908,17 @@ async function loadRubric(){
 }
 // Copy and Insert both honour Auto-Clear: once the text is on the clipboard or in the page, the picks are turned off (Undo brings them back).
 function undoClear(){
-  const before = [...picks];
-  return {label: "Undo", run: () => { picks.clear(); for (const [k, id] of before) picks.set(k, id); render(); }};
+  const before = [...picks], words = [...reworded];
+  return {label: "Undo", run: () => { picks.clear(); for (const [k, id] of before) picks.set(k, id); for (const [id, t] of words) reworded.set(id, t); render(); }};
 }
+const forgetNote = () => reworded.size ? " Your rewording is now forgotten." : "";   // the picks stay on when Auto-Clear is off, so say it
 async function copyRubric(){
   if (!rubricPicks().length) return false;
-  if (!prefs.autoClear) return copy(rubricText(), RT.keys("Copied. Press ⌘V to paste."));
+  if (!prefs.autoClear){
+    const done = await copy(rubricText(), RT.keys("Copied. Press ⌘V to paste.") + forgetNote());
+    if (done){ reworded.clear(); render(); }
+    return done;
+  }
   const ok = await copy(rubricText(), RT.keys("Copied and cleared. Press ⌘V to paste."), false, undoClear());
   if (ok){ picks.clear(); render(); }
   return ok;
@@ -902,8 +926,8 @@ async function copyRubric(){
 async function insertRubric(){
   const n = rubricPicks().length; if (!n) return false;
   const undo = prefs.autoClear ? undoClear() : null;
-  const r = await insert(rubricText(), `Inserted ${plural(n, "comment")}${prefs.autoClear ? " and cleared" : ""}.`, undo);
-  if (r && prefs.autoClear){ picks.clear(); render(); }
+  const r = await insert(rubricText(), `Inserted ${plural(n, "comment")}${prefs.autoClear ? " and cleared." : "." + forgetNote()}`, undo);
+  if (r){ reworded.clear(); if (prefs.autoClear) picks.clear(); render(); }
   return r;
 }
 

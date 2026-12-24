@@ -124,6 +124,35 @@ const groups = {
     ok('renaming a rubric keeps its tasks linked', await p.evaluate(() => bank.programmes.filter(x => x.task).every(x => x.task.base === 'MYP S')));
   },
 
+  // Rewording a comment for one student: used once, never stored
+  async reword({ panel, ok }) {
+    const p = await panel(), SECRET = 'Sam did this well';
+    const start = () => p.evaluate(() => { showTab('rubrics'); picks.clear(); rub.prog = 'Y9 U2 Lab Design'; rub.crit = null; render(); });
+    const reword = async () => { await p.locator('.r-l').nth(3).click(); await p.click('.fb-bar'); await p.click('[aria-label="Reword this comment"]'); await p.fill('#dlgForm textarea', SECRET); await p.click('#dlgForm button[value=ok]'); await p.waitForTimeout(100); };
+    const text = () => p.evaluate(() => rubricText()), stored = () => p.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)));
+    await start(); const n = await p.evaluate(() => bank.updatedAt); await reword();
+    ok('the Feedback list and text use the rewording', (await p.innerText('.fb-item')).includes(SECRET) && await text() === SECRET);
+    ok('the bank is unchanged', await p.evaluate(() => bank.updatedAt) === n);
+    await p.click('[aria-label="Back to the wording in your bank"]'); ok('↺ goes back to the bank\'s wording', !(await text()).includes('Sam'));
+    await p.click('[aria-label="Reword this comment"]'); await p.fill('#dlgForm textarea', SECRET); await p.click('#dlgForm button[value=ok]'); await p.waitForTimeout(100);
+    await p.evaluate(() => { copyText = async t => { window.copied = t; return true; }; });
+    await p.click('.t-btns .btn:has-text("Copy")'); await p.waitForTimeout(150);
+    ok('Copy uses it, then forgets it', await p.evaluate(() => window.copied) === SECRET && await p.evaluate(() => reworded.size) === 0);
+    await p.click('#toast button'); ok('Undo brings it back', await text() === SECRET);
+    await p.click('.t-btns .clear'); ok('Clear forgets it', await p.evaluate(() => reworded.size) === 0);
+    await p.evaluate(() => { prefs.autoClear = false; }); await start(); await reword(); await p.click('.t-btns .btn:has-text("Copy")'); await p.waitForTimeout(150);
+    ok('with Auto-Clear off, Copy keeps the pick but forgets the rewording', await p.evaluate(() => [picks.size, reworded.size].join()) === '1,0' && /forgotten/.test(await p.innerText('#toast')));
+    await start(); await reword(); await p.click('.t-btns .primary'); await p.waitForTimeout(250);
+    ok('so does Insert', await p.evaluate(() => window.copied) === SECRET && await p.evaluate(() => reworded.size) === 0);
+    await start(); await reword(); await p.click('.fb-bar'); await p.locator('.r-l').nth(5).click(); ok('picking another level forgets it', await p.evaluate(() => reworded.size) === 0);
+    await start(); await reword(); await p.evaluate(() => toggleFav(bank.comments[0].id)); await p.waitForTimeout(200);
+    ok('it is never written to storage', !(await stored()).includes('Sam did'));
+    await p.reload(); await p.waitForTimeout(600); ok('reopening the panel keeps the pick, not the rewording', await p.evaluate(() => picks.size) === 1 && !(await text()).includes('Sam'));
+    await p.click('.fb-bar'); await p.click('[aria-label="Reword this comment"]'); await p.click('#dlgForm button[value=bank]'); await p.waitForTimeout(150);
+    ok('Edit My Bank opens the usual editor', /Edit Comment/.test(await p.innerText('#dlgForm h3')));
+    await p.fill('#dlgForm textarea', 'For everyone'); await p.click('#dlgForm button[value=ok]'); await p.waitForTimeout(200); ok('and changes it for good', await text() === 'For everyone');
+  },
+
   // Comments tab: search, moving, shortcuts
   async comments({ panel, ok }) {
     const p = await panel(); await p.click('#tabComments');

@@ -2,6 +2,7 @@
 
 ## Where Things Stand (2026-12-24)
 
+- MVP Feedback 1.5.0 (built 2026-12-24, **release held for Mike's look**): Just This Time (`openReword`, `reworded`, `textOf` in `sidepanel.js`). `reworded` lives in memory only: never write it to storage, it could name a student.
 - MVP Feedback 1.4.0 (2026-12-24, second audit round): `mergeIn` compares task rubric comments cell by cell; earlier copies of the bank in storage key `copies` (`RT.keepCopy`, `RT.dailyCopy`, `openCopies`); `exportedAt`; shortcuts through `RT.keys` and `RT.cmd` (⌘ on a Mac, Ctrl elsewhere). Browser checks are now in the repo: `node tools/test.js`.
 - MVP Feedback 1.3.0 (2026-12-24, Mike picked mock-up B, Tidy Panels): search tabs for Comments and Rubrics (`rubricHits`, `hitTab`), ↑ ↓ on comments (`moveBy`), ⌨ keys list (`keysHelp`), full task name under the menu (`fitName`), Text Size in the Rubric Editor. The dialogs in `rubric-tools.js` take a `before` callback, so an Undo step is only kept when the change is made.
 - MVP Feedback 1.2.7 (2026-12-24, full audit, Mike's go): **the side panel and Rubric Editor no longer overwrite each other**. Every save goes through `RT.locked` and combines both copies with `RT.merge3` (`rubric-tools.js`); each window keeps `base`, the bank as last loaded or saved, and takes in the other's saves with `absorb`. Never write `bank` to storage without that. Also: Y11 U2 bank keys corrected and existing banks repaired once (`fileY11Comments`), grid renames move comments, `followPicks` keeps picks on renamed or moved comments.

@@ -7,6 +7,10 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.5.0 (2026-12-24)
+
+- Rubrics: ✎ in Feedback now lets you reword a comment **Just This Time**, for one student. Your bank stays the same. The rewording is never saved: it is forgotten when you Clear, Copy, Insert or close the panel. **Edit My Bank…** in the same box changes the comment for good.
+
 ## 1.4.0 (2026-12-24)
 
 - Fixed: merging a backup could leave a duplicated task rubric empty, because its comments had the same wording as the original. Every cell now comes across. If you merged a backup before and a copied task is empty, merge that backup again.
