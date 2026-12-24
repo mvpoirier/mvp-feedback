@@ -7,6 +7,16 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.4.0 (2026-12-24)
+
+- Fixed: merging a backup could leave a duplicated task rubric empty, because its comments had the same wording as the original. Every cell now comes across. If you merged a backup before and a copied task is empty, merge that backup again.
+- Fixed: merging a file no longer brings back an empty copy of a group you renamed, or a second copy of a built-in task you renamed.
+- New: **Earlier Copies…** under Setup → Your Bank. MVP Feedback keeps a copy of your bank before the first change of each day, and before a merge, a Replace All or deleting a group, so you can go back.
+- Setup shows when you last exported a backup.
+- If Chrome can't save a change, MVP Feedback now tells you.
+- On Windows and Chromebooks, shortcuts are shown and work with Ctrl instead of ⌘.
+- A backup file with a few damaged entries now imports the rest.
+
 ## 1.3.0 (2026-12-24)
 
 - Search also finds rubric comments: while you search, two tabs show how many matches are in Comments and in Rubrics, and each rubric match shows its strand and level.

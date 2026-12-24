@@ -1,0 +1,192 @@
+// Browser checks for MVP Feedback: loads the real extension/ folder in Chromium and uses it like a teacher would.
+// Run from the repo root before a release: node tools/test.js            (all groups, about 20 seconds)
+//                                          node tools/test.js merge keys  (only these groups)
+// Needs Node and Playwright with Chromium (npm i playwright, then npx playwright install chromium).
+// Each group gets its own throwaway Chrome profile, so nothing of yours is touched. EXT=path tests another copy.
+// Not covered: Insert in real Google Docs, ManageBac and Toddle, which need an account.
+const { chromium } = require('playwright');
+const fs = require('fs'), os = require('os'), path = require('path');
+const EXT = path.resolve(process.env.EXT || path.join(__dirname, '..', 'extension'));
+
+const groups = {
+  // The side panel and the Rubric Editor open together: neither may overwrite the other
+  async windows({ panel, editor, ok }) {
+    const p = await panel(), e = await editor('Y9 U2 Lab Design');
+    const stored = () => p.evaluate(async () => (await chrome.storage.local.get('bank')).bank);
+    const has = (b, text) => b.comments.some(c => c.replace.includes(text));
+    await e.locator('.grid textarea').first().click(); await e.keyboard.type('EDITOR1'); await e.waitForTimeout(500);
+    await p.evaluate(async () => { bank.comments.push(cleanComment({ replace: 'PANEL1', programme: 'General' })); await save(); });
+    await e.keyboard.type('EDITOR2'); await e.waitForTimeout(600);
+    let b = await stored();
+    ok('typing in the editor keeps a comment added in the panel', has(b, 'PANEL1') && has(b, 'EDITOR1EDITOR2'));
+    await e.evaluate(() => document.activeElement.blur()); await e.waitForTimeout(200);
+    await e.evaluate(() => undoLast()); await e.waitForTimeout(400); b = await stored();
+    ok('undo in the editor leaves the panel\'s change', has(b, 'PANEL1') && !has(b, 'EDITOR1'));
+    await Promise.all([
+      p.evaluate(async () => { for (let i = 0; i < 8; i++) { bank.comments.push(cleanComment({ replace: 'P' + i + '#', programme: 'General' })); await save(); } }),
+      e.evaluate(async () => { for (let i = 0; i < 8; i++) { bank.comments.push({ id: RT.uid(), triggers: [], replace: 'E' + i + '#', label: '', programme: 'General', criterion: '', heading: '', tags: [] }); save(true); await new Promise(r => setTimeout(r, 7)); } })]);
+    await p.waitForTimeout(600); b = await stored();
+    ok('16 saves at the same time are all kept', [0, 1, 2, 3, 4, 5, 6, 7].every(i => has(b, 'P' + i + '#') && has(b, 'E' + i + '#')));
+    await p.evaluate(() => { showTab('rubrics'); rub.prog = 'Y9 U2 Lab Design'; rub.crit = null; render(); });
+    await p.locator('.r-l').nth(3).click();
+    await e.locator('input.name').fill('Y9 New Name'); await e.keyboard.press('Tab'); await p.waitForTimeout(500);
+    ok('a picked level follows a rename in the editor', await p.evaluate(() => rub.prog === 'Y9 New Name' && picks.size === 1 && [...picks.keys()][0].startsWith('Y9 New Name')));
+    await e.locator('.grid textarea').nth(3).click(); await e.keyboard.type('LASTWORDS'); await e.close({ runBeforeUnload: true }); await p.waitForTimeout(400);
+    ok('closing the editor straight after typing keeps the words', has(await stored(), 'LASTWORDS'));
+  },
+
+  // Merging and replacing
+  async merge({ panel, ok }) {
+    const p = await panel();
+    const cells = name => p.evaluate(n => bank.comments.filter(c => c.programme === n && FB.isGridComment(c, progByName(n))).length, name);
+    ok('a new install fills every built-in rubric', await cells('Y11 U2 Physics Criteria D Research Project') === 32 && !await p.evaluate(() => progByName('Other')));
+    const full = await cells('Y9 U2 Lab Design');
+    // a backup with a duplicated task (same wording as the original) merged into a bank that hasn't got it
+    const backup = await p.evaluate(() => {
+      const b = JSON.parse(JSON.stringify(bank)), t = b.programmes.find(x => x.name === 'Y9 U2 Lab Design');
+      b.programmes.push(Object.assign(JSON.parse(JSON.stringify(t)), { name: 'Y9 Copy', task: Object.assign({}, t.task, { id: '' }) }));
+      for (const c of [...b.comments]) if (c.programme === t.name) b.comments.push(Object.assign({}, c, { id: uid(), programme: 'Y9 Copy' }));
+      return b;
+    });
+    const n = await p.evaluate(() => bank.comments.length);
+    await p.evaluate(b => mergeIn(b), backup);
+    ok('merging a backup fills a duplicated task', await cells('Y9 Copy') === full, [await cells('Y9 Copy'), full]);
+    ok('and adds nothing twice', await p.evaluate(() => bank.comments.length) === n + full);
+    await p.evaluate(b => mergeIn(b), backup);
+    ok('merging it again adds nothing', await p.evaluate(() => bank.comments.length) === n + full);
+    await p.evaluate(async () => { for (const [a, b] of [['General', 'My General'], ['Y9 U2 Lab Design', 'My Lab Design']]) { for (const c of bank.comments) if (c.programme === a) c.programme = b; progByName(a).name = b; } await save(); });
+    const groupsBefore = await p.evaluate(() => bank.programmes.length);
+    await p.evaluate(b => mergeIn(b), backup);
+    ok('groups you renamed don\'t come back', await p.evaluate(() => [bank.programmes.length, bank.comments.length]).then(x => x[0] === groupsBefore && x[1] === n + full));
+    await p.evaluate(() => useSeed('replace')); await p.waitForTimeout(300);
+    ok('Replace All loads the built-in bank in full', await cells('Y11 U2 Physics Criteria D Research Project') === 32);
+    ok('the Espanso export reads back with every group', await p.evaluate(() => normalise(parseEspanso(toEspansoYaml().out, 'x')).comments.every(c => c.programme !== 'Other')));
+    await p.evaluate(() => importFile(new File(['{"bank":{"programmes":[null],"comments":[null,{"replace":"FROM FILE","programme":"General"}]}}'], 'x.json')));
+    await p.click('#dlgForm button[value=merge]'); await p.waitForTimeout(300);
+    ok('a file with damaged entries still imports the good ones', await p.evaluate(() => bank.comments.some(c => c.replace === 'FROM FILE')));
+  },
+
+  // Earlier copies and the backup line
+  async copies({ panel, editor, ok }) {
+    const p = await panel();
+    const copies = () => p.evaluate(async () => ((await chrome.storage.local.get('copies')).copies || []).map(c => [c.why, c.bank.comments.length]));
+    const n = await p.evaluate(() => bank.comments.length);
+    await p.evaluate(() => chrome.storage.local.remove(['copies', 'copyDay'])); await p.reload(); await p.waitForTimeout(500);
+    await p.evaluate(() => deleteComment(bank.comments[0].id)); await p.waitForTimeout(200);
+    await p.evaluate(() => deleteComment(bank.comments[0].id)); await p.waitForTimeout(200);
+    ok('one copy a day, from before the first change', JSON.stringify(await copies()) === JSON.stringify([['day', n]]), await copies());
+    await p.evaluate(() => useSeed('replace')); await p.waitForTimeout(300);
+    ok('a copy is kept before Replace All', (await copies())[0].join() === 'replace,' + (n - 2), await copies());
+    await p.click('#tabSetup'); await p.click('text=Earlier Copies…'); await p.waitForSelector('#dlg[open]');
+    ok('the copies are listed', await p.locator('#dlgForm .rt-choice').count() === 2);
+    await p.locator('#dlgForm .rt-choice').first().click(); await p.click('#dlgForm .primary'); await p.waitForTimeout(300);
+    ok('going back restores that bank', await p.evaluate(async () => (await chrome.storage.local.get('bank')).bank.comments.length) === n - 2);
+    await p.click('#toast button'); await p.waitForTimeout(300);
+    ok('and can be undone', await p.evaluate(() => bank.comments.length) === n);
+    for (let i = 0; i < 9; i++) await p.evaluate(async i => { bank.comments[0].replace = 'v' + i; await save(); await RT.keepCopy(bank, 'merge'); }, i);
+    ok('old copies make room for new ones', (await copies()).filter(c => c[0] !== 'day').length === 5 && (await copies()).some(c => c[0] === 'day'), await copies());
+    ok('the bank shows it was never backed up', /never backed up/.test(await p.innerText('#setup')));
+    await Promise.all([p.waitForEvent('download'), p.click('text=Export Backup (.json)')]);
+    ok('then when it was', /last backup just now/.test(await p.innerText('#setup')));
+    await p.evaluate(() => chrome.storage.local.remove(['copies', 'copyDay']));
+    const e = await editor('MYP Sciences'); await e.locator('.grid textarea').first().click(); await e.keyboard.type('X'); await e.waitForTimeout(600);
+    ok('changes made in the editor get a daily copy too', (await copies()).join().startsWith('day,'));
+    // Chrome refuses to save
+    await p.evaluate(async () => { const set = chrome.storage.local.set.bind(chrome.storage.local); chrome.storage.local.set = async o => { if (o.bank) throw new Error('full'); return set(o); }; await toggleFav(bank.comments[0].id); }); await p.waitForTimeout(100);
+    ok('a failed save says so', /could not save/.test(await p.innerText('#toast')));
+  },
+
+  // Rubrics tab: marking, keys, renames
+  async rubrics({ panel, ok }) {
+    const p = await panel();
+    const show = name => p.evaluate(n => { showTab('rubrics'); picks.clear(); rub.prog = n; rub.crit = null; render(); }, name);
+    const lit = () => p.locator('.r-l.on').count();
+    await show('Y9 U2 Lab Design');
+    await p.click('.autoclear'); await p.keyboard.press('5');
+    ok('number keys still work after tapping Auto-Clear', await lit() === 1);
+    await p.click('.autoclear'); await p.keyboard.press('Control+Enter'); await p.waitForTimeout(300);
+    ok('Insert that had to copy clears the picks, with Undo', await lit() === 0 && /Undo/.test(await p.innerText('#toast')));
+    await p.click('#toast button'); ok('Undo brings them back', await lit() === 1);
+    await show('DP Internal Assessment'); await p.click('.keys');
+    ok('the keys list shows D R M', (await p.innerText('.kpop')).startsWith('D R M'));
+    await p.keyboard.press('r'); ok('R picks and the list closes', await lit() === 1 && !await p.$('.kpop'));
+    await show('Y11 U2 Physics Criteria D Research Project');
+    ok('a long task name shows in full', await p.isVisible('.r-full'));
+    const onGrid = () => p.evaluate(() => bank.comments.filter(c => c.programme === 'MYP Sciences' && FB.isGridComment(c, progByName('MYP Sciences'))).length), n = await onGrid();
+    await p.evaluate(() => openGrid(progByName('MYP Sciences')));
+    await p.locator('#dlgForm input').first().fill('1-2, 3-4, 5-6, 7-8'); await p.click('#dlgForm .primary'); await p.waitForTimeout(200);
+    ok('renaming levels keeps every comment on the grid', await onGrid() === n);
+    await p.evaluate(() => openGrid(progByName('MYP Sciences')));
+    await p.locator('#dlgForm input').first().fill('1-2, 3-4'); await p.click('#dlgForm .primary'); await p.waitForTimeout(150);
+    ok('removing levels warns first', await p.isVisible('#dlgForm .hint.warn') && await onGrid() === n);
+    await p.click('#dlgForm button[type=button]:has-text("Cancel")');
+    await p.evaluate(() => openGroup(progByName('MYP Sciences'))); await p.fill('#dlgForm input', 'MYP S'); await p.click('#dlgForm .primary'); await p.waitForTimeout(200);
+    ok('renaming a rubric keeps its tasks linked', await p.evaluate(() => bank.programmes.filter(x => x.task).every(x => x.task.base === 'MYP S')));
+  },
+
+  // Comments tab: search, moving, shortcuts
+  async comments({ panel, ok }) {
+    const p = await panel(); await p.click('#tabComments');
+    await p.fill('#q', 'scientific reasoning');
+    ok('search finds comments that are only in Rubrics', await p.evaluate(() => /^Rubrics [1-9]/.test($('.seg .on').textContent) && !!$('.chip')));
+    await p.fill('#q', ''); await p.evaluate(() => { collapsed = { General: false }; renderList(); });
+    const order = () => p.evaluate(() => [...document.querySelectorAll('#list .gbox:first-child .card')].map(c => c.dataset.id)), was = await order();
+    await p.locator('.card').nth(2).hover(); await p.locator('.card').nth(2).locator('[aria-label="Move Down"]').click(); await p.waitForTimeout(250);
+    ok('↓ moves a comment down', (await order())[3] === was[2]);
+    await p.keyboard.press('Enter'); await p.waitForTimeout(250); ok('and again from the keyboard', (await order())[4] === was[2]);
+    await p.click('#tabRubrics'); await p.keyboard.press('Control+k');
+    ok('Ctrl+K searches on Windows and Chromebooks', await p.evaluate(() => tab === 'comments' && document.activeElement.id === 'q') && /Ctrl\+K/.test(await p.getAttribute('#q', 'placeholder')));
+    const m = await panel(true);
+    ok('a Mac still shows ⌘', /⌘K/.test(await m.getAttribute('#q', 'placeholder'))); await m.click('#tabRubrics'); await m.keyboard.press('Meta+k');
+    ok('and ⌘K works', await m.evaluate(() => tab === 'comments'));
+  },
+
+  // Rubric Editor
+  async editor({ panel, editor, ok }) {
+    const p = await panel(), e = await editor('MYP Sciences');
+    const cut = () => e.evaluate(() => [...document.querySelectorAll('.grid textarea')].filter(t => t.scrollHeight > t.clientHeight + 1).length);
+    await e.setViewportSize({ width: 760, height: 800 }); await e.waitForTimeout(150);
+    ok('no text is cut off after a resize', await cut() === 0); await e.setViewportSize({ width: 1280, height: 800 });
+    await p.evaluate(() => showTab('setup')); await p.click('text=Large'); await e.waitForTimeout(250);
+    ok('Text Size reaches the editor', await e.evaluate(() => document.body.style.zoom) === '1.25' && await cut() === 0);
+    const n = await e.evaluate(() => bank.programmes.length);
+    await e.evaluate(() => newTask({})); await e.click('.rt-dlg button[type=button]');
+    ok('cancelling a dialog adds no Undo step', await e.evaluate(() => undo.length) === 0);
+    await e.evaluate(() => newTask({})); await e.fill('.rt-dlg input[type=text]', 'New Task'); await e.click('.rt-chk input'); await e.click('.rt-dlg button[type=submit]'); await e.waitForTimeout(250);
+    ok('New Task Rubric makes one', await e.evaluate(() => bank.programmes.length) === n + 1);
+    await e.keyboard.press('Control+z'); await e.waitForTimeout(250);
+    ok('Ctrl+Z takes it back', await e.evaluate(() => bank.programmes.length) === n);
+  }
+};
+
+async function run(name) {
+  const out = [], dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mvpf-'));
+  const ctx = await chromium.launchPersistentContext(dir, { channel: 'chromium', headless: true, viewport: { width: 380, height: 800 }, acceptDownloads: true,
+    args: ['--disable-extensions-except=' + EXT, '--load-extension=' + EXT] });
+  ctx.setDefaultTimeout(6000);
+  try {
+    const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', { timeout: 15000 }), id = sw.url().split('/')[2];
+    const open = async (url, size, mac) => {
+      const page = await ctx.newPage(); if (size) await page.setViewportSize(size);
+      page.on('pageerror', x => out.push([false, 'page error: ' + x.message]));
+      await page.addInitScript(m => Object.defineProperty(navigator, 'platform', { get: () => m ? 'MacIntel' : 'Win32' }), !!mac);
+      await page.goto(`chrome-extension://${id}/${url}`); await page.waitForTimeout(600); return page;
+    };
+    await groups[name]({ ok: (label, good, info) => out.push([!!good, label, info]), panel: mac => open('sidepanel.html', null, mac),
+      editor: rubric => open('editor.html#' + encodeURIComponent(rubric), { width: 1280, height: 800 }) });
+  } catch (x) { out.push([false, 'stopped: ' + x.message]); }
+  await ctx.close(); fs.rmSync(dir, { recursive: true, force: true });
+  return [name, out];
+}
+
+(async () => {
+  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(groups);
+  const wrong = names.find(n => !groups[n]); if (wrong) { console.log(`No group called ${wrong}. Groups: ${Object.keys(groups).join(', ')}`); process.exit(1); }
+  let bad = 0, all = 0;
+  for (let i = 0; i < names.length; i += 3) for (const [name, out] of await Promise.all(names.slice(i, i + 3).map(run))) {   // three browsers at a time
+    console.log(name);
+    for (const [good, label, info] of out) { all++; if (!good) bad++; console.log(`  ${good ? '✓' : '✗ FAILED:'} ${label}${!good && info !== undefined ? ' ' + JSON.stringify(info) : ''}`); }
+  }
+  console.log(bad ? `${bad} of ${all} checks failed.` : `All ${all} checks passed.`);
+  process.exit(bad ? 1 : 0);
+})();

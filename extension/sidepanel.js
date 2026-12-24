@@ -1,6 +1,6 @@
 "use strict";
 /* MVP Feedback: Mike Poirier's IB Comment Bank in Chrome's side panel.
- * Comments, rubric toggles and setup. Everything is kept in chrome.storage.local on this Mac. Nothing is uploaded. */
+ * Comments, rubric toggles and setup. Everything is kept in chrome.storage.local on this computer. Nothing is uploaded. */
 
 const META_PREFIX = "# comment-bank-meta: ";
 const DEFAULT_SITES = [
@@ -22,6 +22,7 @@ let extraSites = [];
 let years = {};           // group name -> chosen year
 let seed = null;          // the bank that came inside this download, if any
 let seedId = null;        // the download bank already used or dismissed
+let exportedAt = 0;       // when the last backup was exported
 let seenVersion = null;   // the version whose What's New was last opened
 let changes = [];         // CHANGELOG.md entries: {version, date, notes}
 const VERSION = chrome.runtime.getManifest().version;
@@ -167,13 +168,19 @@ function absorb(stored){
   return true;
 }
 async function save(){
+  let saveFailed = false;
   await RT.locked(async () => {
     const {bank: stored} = await chrome.storage.local.get("bank");
+    await RT.dailyCopy(stored);
     absorb(stored);
     bank.updatedAt = Math.max(Date.now(), ((base && base.updatedAt) || 0) + 1);
+    const was = base;
     base = JSON.parse(JSON.stringify(bank));
-    await chrome.storage.local.set({bank});
+    try { await chrome.storage.local.set({bank}); }
+    catch (e){ base = was; saveFailed = true; }
   });
+  // after the "Saved" message the caller shows
+  if (saveFailed) setTimeout(() => toast("Chrome could not save that change. Use Setup → Export Backup now, so nothing is lost.", null, true));
 }
 const progByName = name => bank && bank.programmes.find(p => p.name === name);
 const byId = id => bank && bank.comments.find(c => c.id === id);
@@ -623,6 +630,7 @@ function deleteGroup(p, n){
     [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Delete Group", "ok", "danger")],
     async () => {
       remember();
+      if (n) await RT.keepCopy(bank, "delete");
       const gone = new Set(bank.comments.filter(c => c.programme === p.name).map(c => c.id));
       bank.comments = bank.comments.filter(c => !gone.has(c.id));
       bank.favOrder = bank.favOrder.filter(id => !gone.has(id));
@@ -642,7 +650,7 @@ async function copyText(text){
 }
 async function copy(text, msg, warn, action){
   const ok = await copyText(text);
-  if (ok) toast(msg, action, warn); else toast("Couldn't copy. Select the text and press ⌘C.", null, true);
+  if (ok) toast(msg, action, warn); else toast(RT.keys("Couldn't copy. Select the text and press ⌘C."), null, true);
   return ok;
 }
 const FALLBACK = {
@@ -652,6 +660,7 @@ const FALLBACK = {
   page: "Copied. This page can't take inserts, so click in the box and press ⌘V.",
   refused: "Copied. This box doesn't accept inserts, so click in it and press ⌘V."
 };
+for (const k in FALLBACK) FALLBACK[k] = RT.keys(FALLBACK[k]);
 let busy = false;
 async function insert(text, okMsg, undo){   // true: inserted; "copied": could not insert, copied instead; false: neither
   if (busy) return false; busy = true;
@@ -885,8 +894,8 @@ function undoClear(){
 }
 async function copyRubric(){
   if (!rubricPicks().length) return false;
-  if (!prefs.autoClear) return copy(rubricText(), "Copied. Press ⌘V to paste.");
-  const ok = await copy(rubricText(), "Copied and cleared. Press ⌘V to paste.", false, undoClear());
+  if (!prefs.autoClear) return copy(rubricText(), RT.keys("Copied. Press ⌘V to paste."));
+  const ok = await copy(rubricText(), RT.keys("Copied and cleared. Press ⌘V to paste."), false, undoClear());
   if (ok){ picks.clear(); render(); }
   return ok;
 }
@@ -914,9 +923,11 @@ function renderSetup(){
   }
   const nC = bank ? bank.comments.length : 0, nG = bank ? bank.programmes.length : 0;
   box.append(card2("📦 Your Bank",
-    h("p", {class: "muted"}, bank ? `${plural(nC, "comment")} in ${plural(nG, "group")} · last changed ${ago(bank.updatedAt)}` : "No comments yet."),
-    h("p", null, h("button", {class: "btn primary", disabled: !nC, onclick: exportBackup}, "Export Backup (.json)"), " ",
-      h("button", {class: "btn", disabled: !nC, onclick: exportYaml}, "Export for Espanso (.yml)")),
+    h("p", {class: "muted"}, bank ? `${plural(nC, "comment")} in ${plural(nG, "group")} · last changed ${ago(bank.updatedAt)} · ${exportedAt ? "last backup " + ago(exportedAt) : "never backed up"}` : "No comments yet."),
+    h("p", {class: "btns"}, h("button", {class: "btn primary", disabled: !nC, onclick: exportBackup}, "Export Backup (.json)"),
+      h("button", {class: "btn", disabled: !nC, onclick: exportYaml}, "Export for Espanso (.yml)"),
+      h("button", {class: "btn", disabled: !bank, onclick: openCopies}, "Earlier Copies…")),
+    h("p", {class: "hint"}, "Export a backup now and then: removing MVP Feedback from Chrome deletes your bank and its earlier copies."),
     h("p", {class: "hint"}, "The backup keeps groups, order, stars, grids, classes and tasks. The .yml opens in Espanso and in the Espanso Helper web app. Comments without a shortcut get one like \\mvp1 so Espanso can load them.")));
   box.append(card2("📥 Import",
     h("p", {class: "muted"}, "From an MVP Feedback backup, an Espanso .yml, or a file exported by the Espanso Helper web app (you choose Merge or Replace next). A task rubric a colleague shared is added as a new task."),
@@ -946,7 +957,7 @@ function renderSetup(){
       extraSites.map(p => h("li", null, h("span", null, p.replace(/^https?:\/\//, "").replace(/\/\*$/, "")),
         h("button", {class: "btn ghost small", onclick: () => removeSite(p)}, "Remove")))),
     h("div", {class: "row"}, siteInput, h("button", {class: "btn small", onclick: () => allowSite(siteInput.value)}, "Allow Site")),
-    h("p", {class: "hint"}, "On other sites, Insert copies the comment instead, so you can paste it with ⌘V. Press ⌘⇧E to open or close MVP Feedback, and ⌘K to search. On the Rubrics tab, number keys (or D, R and M) pick a level, the arrow keys move between strands and criteria, and ⌘Return inserts.")));
+    h("p", {class: "hint"}, RT.keys("On other sites, Insert copies the comment instead, so you can paste it with ⌘V. Press ⌘⇧E to open or close MVP Feedback, and ⌘K to search. On the Rubrics tab, number keys (or D, R and M) pick a level, the arrow keys move between strands and criteria, and ⌘Return inserts."))));
   const now = changes.find(c => c.version === VERSION);
   box.append(card2(`✨ What's New in ${VERSION}`,
     now ? h("ul", {class: "news"}, now.notes.map(n => h("li", null, n))) : h("p", {class: "muted"}, "Notes for this version are on GitHub."),
@@ -954,7 +965,7 @@ function renderSetup(){
       now && now.date ? h("span", {class: "muted"}, ` · released ${now.date}`) : null)));
   box.append(h("p", {class: "credit"}, `MVP Feedback ${VERSION} · Made by `,
     h("a", {href: "https://mvpoirier.github.io/", target: "_blank", rel: "noopener"}, "Mike Poirier"), h("br"),
-    h("span", {class: "muted"}, "Your comments stay in Chrome on this Mac. Nothing is uploaded.")));
+    h("span", {class: "muted"}, "Your comments stay in Chrome on this computer. Nothing is uploaded.")));
 }
 
 /* ---------- what's new ---------- */
@@ -988,6 +999,7 @@ function exportBackup(){
   const data = {app: "MVP Feedback", v: 1, exportedAt: new Date().toISOString(),
     bank: {programmes: bank.programmes, comments: bank.comments, favOrder: bank.favOrder, classes: bank.classes || []}};
   download(`MVP Feedback Backup ${today()}.json`, JSON.stringify(data, null, 1), "application/json");
+  exportedAt = Date.now(); chrome.storage.local.set({exportedAt}); if (tab === "setup") renderSetup();
   toast("Backup saved to your Downloads folder.");
 }
 function metaKey(trigger, text){
@@ -1072,12 +1084,13 @@ function findHeadings(text){
   }
   return out;
 }
+const isObj = x => !!x && typeof x === "object";
 function parseFile(text, name){
   if (/\.json$/i.test(name) || /^\s*\{/.test(text)){
     let d; try { d = JSON.parse(text); } catch(e){ throw new Error("This .json file couldn't be read."); }
     const b = d && d.bank && Array.isArray(d.bank.comments) ? d.bank : d;
     if (!b || !Array.isArray(b.comments)) throw new Error("This .json file isn't an MVP Feedback backup.");
-    return {programmes: b.programmes || [], comments: b.comments, favOrder: b.favOrder || [], classes: b.classes || [], name};
+    return {programmes: (b.programmes || []).filter(isObj), comments: b.comments.filter(isObj), favOrder: b.favOrder || [], classes: b.classes || [], name};
   }
   return parseEspanso(text, name);
 }
@@ -1117,9 +1130,30 @@ async function importShared(d){
 async function mergeIn(incoming){
   remember();
   const inc = normalise(incoming);
+  await RT.keepCopy(bank, "merge");
+  // a built-in task renamed here is still the same task
+  for (const ip of inc.programmes){
+    const same = ip.task && ip.task.id && !progByName(ip.name) && bank.programmes.find(p => p.task && p.task.id === ip.task.id);
+    if (same && !inc.programmes.some(p => p !== ip && p.name === same.name)){
+      for (const c of inc.comments) if (c.programme === ip.name) c.programme = same.name;
+      for (const p of inc.programmes) if (p.task && p.task.base === ip.name) p.task.base = same.name;
+      ip.name = same.name;
+    }
+  }
+  const have = new Set(bank.comments.map(c => textKey(c.replace)));
+  // Task rubrics often share wording (a duplicated task has the same text), so their comments are compared cell by cell, not across the whole bank.
+  const inTask = c => { const p = inc.programmes.find(x => x.name === c.programme); return !!(p && p.task && FB.isGridComment(c, p)); };
+  const cellKey = c => [c.programme, c.criterion, c.strand, c.level, textKey(c.replace)].join("\u0000");
+  const cells = new Set(bank.comments.map(cellKey));
+  const wanted = inc.comments.filter(c => {
+    if (inTask(c)) return !cells.has(cellKey(c)) && cells.add(cellKey(c));
+    const k = textKey(c.replace); return !have.has(k) && have.add(k);
+  });
   for (const c of inc.classes) if (!bank.classes.includes(c)) bank.classes.push(c);
   for (const ip of inc.programmes){
     const lp = progByName(ip.name);
+    // a group you renamed or emptied: all its comments are already here, so an empty copy of it isn't added
+    if (!lp && !ip.task && inc.comments.some(c => c.programme === ip.name) && !wanted.some(c => c.programme === ip.name)) continue;
     if (!lp){ bank.programmes.push(ip); continue; }
     for (const cr of ip.criteria) if (!lp.criteria.includes(cr)) lp.criteria.push(cr);
     if (!FB.hasGrid(lp) && FB.hasGrid(ip)){ lp.levels = ip.levels; lp.strands = ip.strands; }
@@ -1128,19 +1162,14 @@ async function mergeIn(incoming){
     if (ip.critLevels) lp.critLevels = Object.assign({}, ip.critLevels, lp.critLevels || {});
     if (lp.task && ip.task && !lp.task.class && ip.task.class) lp.task.class = ip.task.class;
   }
-  const have = new Set(bank.comments.map(c => textKey(c.replace)));
-  let added = 0;
-  for (const c of inc.comments){
-    const k = textKey(c.replace);
-    if (have.has(k)) continue;
-    have.add(k); c.id = uid(); bank.comments.push(c); added++;
-  }
+  for (const c of wanted){ c.id = uid(); bank.comments.push(c); }
+  const added = wanted.length;
   bank = normalise(bank);
   await save(); await autoGrids(); render();
   toast(added ? `Added ${plural(added, "new comment")}. All of yours are kept.` : "Nothing new: you already have every comment in it.", added ? {label: "Undo", run: undoLast} : null);
 }
 async function replaceWith(incoming, name){
-  if (bank) remember();
+  if (bank){ remember(); await RT.keepCopy(bank, "replace"); }
   const starred = bank ? favList().map(c => textKey(c.replace)) : [];
   const next = normalise(Object.assign({}, incoming, {favOrder: incoming.favOrder || []}));
   for (const c of next.comments) if (starred.includes(textKey(c.replace))) c.fav = true;
@@ -1154,6 +1183,27 @@ async function replaceWith(incoming, name){
 function confirmReplace(incoming, what, go){
   openDialog("Replace All?", [h("p", null, `This swaps your ${plural(bank.comments.length, "comment")} for the ${plural(incoming.comments.length, "comment")} in ${what}. Stars stay on comments with the same wording, and you can undo straight afterwards.`)],
     [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Replace All", "ok", "danger")], go);
+}
+
+/* ---------- earlier copies (kept by RT.keepCopy) ---------- */
+const COPY_WHY = {day: "before that day's first change", merge: "before a merge", replace: "before Replace All", delete: "before deleting a group", restore: "before going back to a copy"};
+async function openCopies(){
+  const {copies = []} = await chrome.storage.local.get("copies");
+  const when = t => new Date(t).toLocaleString(undefined, {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
+  const list = copies.map((c, i) => h("label", {class: "rt-choice"}, h("input", {type: "radio", name: "copy", value: String(i), checked: i === 0}),
+    h("span", null, h("b", null, when(c.at)), h("small", null, `${plural(c.bank.comments.length, "comment")} · ${COPY_WHY[c.why] || ""}`))));
+  openDialog("Earlier Copies", [
+    h("p", {class: "hint"}, copies.length ? "MVP Feedback keeps these by itself. Going back swaps your whole bank for the copy. Your bank as it is now is kept as a copy too." :
+      "None yet. MVP Feedback keeps a copy before the first change of each day, and before a merge, a Replace All or deleting a group."),
+    list.length ? h("div", {class: "rt-choices"}, list) : null],
+    [h("span", {class: "grow"}), btn(copies.length ? "Cancel" : "Close", "cancel"), copies.length ? btn("Go Back to This Copy", "ok", "primary") : null].filter(Boolean),
+    async () => {
+      const c = copies[Number($("#dlgForm input[name=copy]:checked").value)];
+      remember(); await RT.keepCopy(bank, "restore");
+      bank = normalise(Object.assign({}, c.bank, {updatedAt: bank.updatedAt}));
+      await save(); render();
+      toast(`Your bank is back to ${when(c.at)}.`, {label: "Undo", run: undoLast});
+    });
 }
 
 /* ---------- the bank inside the download ---------- */
@@ -1537,12 +1587,12 @@ async function repairBuiltInGrids(){
 
 /* ---------- start ---------- */
 async function loadState(keepBank){
-  const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId", "seenVersion"]);
+  const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId", "seenVersion", "exportedAt"]);
   if (!keepBank || !bank){ bank = s.bank ? normalise(s.bank) : null; base = bank && JSON.parse(JSON.stringify(bank)); }
   prefs = Object.assign({}, PREFS0, s.prefs || {});
   if (s.prefs && s.prefs.autoClear === undefined && s.prefs.clearAfterInsert === false) prefs.autoClear = false;   // 1.2.5: the old "clear after Insert" choice carries over
   applyTextSize();
-  collapsed = s.collapsed || {}; extraSites = s.extraSites || []; years = s.years || {}; seedId = s.seedId || null;
+  collapsed = s.collapsed || {}; extraSites = s.extraSites || []; years = s.years || {}; seedId = s.seedId || null; exportedAt = s.exportedAt || 0;
   seenVersion = s.seenVersion || null;
   // a fresh install has nothing new to point at; an update from an older version shows the Setup dot
   if (!seenVersion && !s.bank){ seenVersion = VERSION; await chrome.storage.local.set({seenVersion}); }
@@ -1555,7 +1605,7 @@ async function loadState(keepBank){
 }
 chrome.storage.onChanged.addListener(async (ch, area) => {
   if (area !== "local" || !ready) return;   // start-up writes its own keys; reloading then would drop what it just added
-  if (Object.keys(ch).every(k => k === "lastTab" || k === "rubricState")) return;   // only the open tab or rubric picks were saved
+  if (Object.keys(ch).every(k => ["lastTab", "rubricState", "copies", "copyDay", "exportedAt"].includes(k))) return;   // nothing on show changed
   // another MVP Feedback window changed something
   if (ch.bank && bank && base && !absorb(ch.bank.newValue) && Object.keys(ch).length === 1) return;   // our own save, or one already brought in
   if (document.querySelector("dialog[open]") || drag){ stale = true; return; }
@@ -1567,13 +1617,14 @@ const catchUp = async () => { if (stale && !document.querySelector("dialog[open]
 document.addEventListener("close", catchUp, true);
 document.addEventListener("dragend", () => setTimeout(catchUp));
 
+$("#q").placeholder = RT.keys("Search…  ⌘K");
 $("#q").addEventListener("input", e => { q = e.target.value; renderList(); });
 $("#q").addEventListener("keydown", e => {
   if (e.key === "Enter"){ const first = $("#list .card"); if (first){ e.preventDefault(); first.click(); } }
   if (e.key === "Escape" && q){ e.preventDefault(); q = ""; e.target.value = ""; renderList(); }
 });
 document.addEventListener("keydown", e => {
-  if (e.metaKey && e.key.toLowerCase() === "k"){ e.preventDefault(); if (tab !== "comments") showTab("comments"); $("#q").select(); }
+  if (RT.cmd(e) && e.key.toLowerCase() === "k"){ e.preventDefault(); if (tab !== "comments") showTab("comments"); $("#q").select(); }
 });
 /* ---------- keyboard marking on the Rubrics tab ---------- */
 // Which level a key means: "5" is mark 5, or the band 5–6; with no numbers in the levels (D R M), the key is the column or the letter.
@@ -1601,7 +1652,7 @@ function keysHelp(e, levels){
   const b = e.currentTarget, row = b.closest(".r-row"), wasOpen = !!row.querySelector(".kpop");
   closeMenus(); hidePreview();
   if (wasOpen) return;
-  const rows = [[levelKeys(levels), "Pick a level"], ["↑ ↓", "Change strand"], ["← →", "Change criterion"], ["0", "Clear a strand"], ["⌘↩", "Insert"]];
+  const rows = [[levelKeys(levels), "Pick a level"], ["↑ ↓", "Change strand"], ["← →", "Change criterion"], ["0", "Clear a strand"], [RT.keys("⌘↩"), "Insert"]];
   row.append(h("div", {class: "kpop", role: "note"}, rows.flatMap(([k, t]) => [h("kbd", null, k), h("span", null, t)]),
     h("p", {class: "hint"}, "Click the panel once first so it hears the keys.")));
   b.setAttribute("aria-expanded", "true");
@@ -1617,7 +1668,7 @@ function kbPreview(){
 function rubricKey(e){
   if (tab !== "rubrics" || !bank || document.querySelector("dialog[open]") || document.querySelector(".menu.pop")) return;
   const a = document.activeElement;
-  if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return;
+  if (a && (a.tagName === "INPUT" && a.type !== "checkbox" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return;
   if ((e.metaKey || e.ctrlKey) && e.key === "Enter"){
     e.preventDefault();
     insertRubric().then(() => { if (!picks.size){ kb = 0; hidePreview(); render(); } });   // ready for the next student
