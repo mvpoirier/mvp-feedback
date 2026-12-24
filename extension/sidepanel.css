@@ -59,10 +59,10 @@ header{padding:10px 12px 0;background:var(--panel);flex-shrink:0}
 .gbox{margin-top:8px}
 .gh{position:relative;display:flex;align-items:center;gap:4px;padding:5px 6px;background:var(--accent-soft);border-radius:7px;border:1px solid transparent}
 .gh.fav{background:var(--fav-soft)}
-.gh .caret{flex:1;min-width:0;display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;text-align:left;font-size:12.5px;color:var(--accent);font-weight:700}
+.gh .caret{flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr;gap:0 6px;border:0;background:none;padding:0;text-align:left;font-size:12.5px;color:var(--accent);font-weight:700}
 .gh.fav .caret{color:var(--fav-ink)}
-.gh .gt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gh .n{color:var(--muted);font-weight:400}
+.gh .gt{overflow-wrap:anywhere}
+.gh .n{grid-column:2;color:var(--muted);font-weight:400;font-size:11.5px}
 .gh .pin{font-size:11px;letter-spacing:.06em}
 .gh .menu.pop{top:100%}
 .sub{display:flex;align-items:center;gap:5px;width:100%;text-align:left;background:none;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 3px;padding:3px 4px;border-radius:5px;border:1px solid transparent;font-weight:600}
@@ -72,12 +72,20 @@ header{padding:10px 12px 0;background:var(--panel);flex-shrink:0}
 .dropzone{border:1.5px dashed var(--line);border-radius:8px;padding:10px;text-align:center;font-size:12px;margin-top:5px}
 .grip{color:var(--muted);opacity:.45;cursor:grab;font-size:12px;letter-spacing:-3px;padding:0 4px 0 0;user-select:none}
 .grip:hover{opacity:1}
-.card{margin-top:5px;border:1px solid var(--line);border-radius:9px;padding:6px 6px 6px 7px;display:flex;gap:6px;align-items:flex-start;cursor:pointer;background:var(--panel)}
+.seg{display:flex;margin:2px 0 4px;border:1px solid var(--line);border-radius:8px;overflow:hidden}   /* search: matches in Comments and in Rubrics */
+.seg button{flex:1;border:0;background:none;padding:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--accent-soft);color:var(--accent)}
+.seg button:focus-visible{outline-offset:-2px}
+.chip{background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:11px;border-radius:8px;padding:1px 7px;margin-right:6px;white-space:nowrap}
+.card{position:relative;margin-top:5px;border:1px solid var(--line);border-radius:9px;padding:6px 6px 6px 7px;display:flex;gap:6px;align-items:flex-start;cursor:pointer;background:var(--panel)}
 .card:hover{border-color:var(--accent)}
 .card .text{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .card .from{display:block;font-size:11px;margin-top:2px;white-space:normal}
 .card .acts{display:flex;gap:1px;opacity:.6;transition:opacity .1s}   /* always on show, so Edit and Copy can be found */
 .card:hover .acts,.card:focus-within .acts{opacity:1}
+.card .mv{position:absolute;right:52px;top:6px;display:flex;background:var(--panel);border-radius:5px;box-shadow:-6px 0 6px var(--panel);opacity:0}   /* ↑ ↓ show on the comment you point at or tab to */
+.card:hover .mv,.card:focus-within .mv{opacity:1}
+.dragging .mv{display:none}
 .star{border:0;background:none;padding:0 1px;font-size:15px;line-height:1.2;color:var(--muted)}
 .star.on{color:var(--star)}
 .star:hover{color:var(--star)}
@@ -97,15 +105,18 @@ mark{background:#fde7a6;color:inherit;border-radius:2px}
 .rubrics{flex:1;overflow:auto;padding:10px 12px 14px}
 .r-row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
 .r-row .yr button{padding:5px 10px;font-size:12.5px}
-.r-crits{display:flex;gap:6px}
-.r-crit{flex:1;min-width:0;position:relative;font-size:12px;line-height:1.2;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 0;font-weight:600}
+.r-crits{display:flex;flex-wrap:wrap;gap:6px}   /* long names go to a second row in a narrow panel or at Large text */
+.r-crit{flex:1;min-width:min-content;position:relative;font-size:12px;line-height:1.2;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 5px;font-weight:600}
 .r-crit.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .r-crit i{position:absolute;top:-7px;right:-5px;background:var(--accent-2);color:#fff;font-style:normal;font-size:10px;border-radius:9px;padding:0 6px;line-height:16px}
 .r-crit-name{font-size:11.5px;margin:6px 2px 8px}
 .r-strand{border:1px solid var(--line);border-radius:10px;padding:6px 8px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
 .r-strand.has{border-color:var(--accent)}
 .r-strand.cur{box-shadow:0 0 0 2px var(--accent);background:var(--accent-soft)}   /* the strand the keyboard is on */
-.r-keys{margin:10px 2px 0;line-height:1.9}
+.keys{padding:3px 8px}
+.kpop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px 12px;font-size:12px;display:grid;grid-template-columns:max-content max-content;justify-items:start;align-items:center;gap:7px 14px}
+.kpop .hint{grid-column:1 / -1;margin:0;width:0;min-width:100%}
+.r-full{font-size:11.5px;margin:-6px 0 10px 52px;overflow-wrap:anywhere}
 kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 4px;background:var(--panel);color:var(--ink);white-space:nowrap}
 .sub.empties{margin-top:12px}
 .tg .yr button{padding:3px 9px}
@@ -117,8 +128,8 @@ kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-bottom-width
 .tray{border-top:1px solid var(--line);padding:9px 12px 11px;background:var(--bg);flex-shrink:0}
 .t-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:7px;gap:8px}
 .t-top b{color:var(--ink)}
-.t-btns{display:flex;gap:8px}
-.t-btns .btn{flex:1;padding:8px 0;font-weight:600}
+.t-btns{display:flex;flex-wrap:wrap;gap:8px 6px}
+.t-btns .btn{flex:1;min-width:max-content;padding:8px 6px;font-weight:600}
 
 /* ---------- Setup ---------- */
 .setup{flex:1;overflow:auto;padding:10px 12px 18px}
@@ -169,7 +180,7 @@ dialog p{margin:0}
 
 .r-l.none{border-style:dashed;opacity:.55;color:var(--muted)}
 .autoclear{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;white-space:nowrap;color:var(--muted)}
-.t-btns .btn.clear{flex:0 0 auto;padding:8px 12px}
+.t-btns .btn.clear{flex:0 0 auto;padding:8px 9px}
 #pRubrics{position:relative}
 .tray.open{position:absolute;left:0;right:0;bottom:0;top:0;display:flex;flex-direction:column;box-shadow:0 -8px 24px rgba(0,0,0,.15);z-index:6}
 .fb-bar{display:flex;align-items:center;gap:8px;width:100%;font-size:12px;margin-bottom:8px;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 9px;text-align:left}

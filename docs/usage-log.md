@@ -18,3 +18,4 @@ One line per finished Claude thread or session in this repo, newest at the botto
 | 2026-12-11 | Add Y11 MYP 5 Crit D rubric (Dii) | Claude Sonnet 5.5 | medium | not shown in session | ok |
 | 2026-12-16 | Add auto-clear toggle and update Y11 Div | Claude Sonnet 5.5 | medium | not shown in session | ok |
 | 2026-12-17 | Add auto-clear toggle and update Y11 Div (Insert back, 1.2.6) | Claude Sonnet 5.5 | medium | not shown in session | ok |
+| 2026-12-24 | Audit and polish MVP Feedback (1.2.7, 1.3.0) | Claude Opus 5.6 | not shown in session | not shown in session | ok |

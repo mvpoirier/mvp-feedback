@@ -353,8 +353,9 @@
   const choice = (name, value, title, hint, on, extra) => h("label", {class: "rt-choice"},
     h("input", {type: "radio", name, value, checked: on}), h("span", null, h("b", null, title), hint ? h("small", null, hint) : null, extra || null));
 
+  // before: called just before a dialog changes the bank, so the caller can keep an Undo step
   // + Add Criterion
-  RT.addCriterionDialog = (bank, p, done, toast) => {
+  RT.addCriterionDialog = (bank, p, done, toast, before) => {
     const base = RT.base(bank, p);
     const all = base ? FB.gridCriteria(base) : [];
     const free = all.filter(cr => !p.criteria.includes(cr));
@@ -385,6 +386,7 @@
       if (!cr){ toast && toast("Type the criterion's name.", null, true); return true; }
       if (p.criteria.includes(cr)){ toast && toast("That criterion is already in this task.", null, true); return true; }
       const from = radios.querySelector("input:checked").value;
+      if (before) before();
       try {
         const n = RT.addCriterion(bank, p, cr, from, srcSel.value);
         done(cr, n);
@@ -394,7 +396,7 @@
   };
 
   // New Task Rubric
-  RT.newTaskDialog = (bank, preset, done, toast) => {
+  RT.newTaskDialog = (bank, preset, done, toast, before) => {
     preset = preset || {};
     const lib = RT.library(bank);
     const name = h("input", {type: "text", required: true, placeholder: "For example: Y9 U4 Investigation"});
@@ -427,13 +429,14 @@
       const b = lib.find(p => p.name === baseSel.value);
       if (b && !chosen.length){ toast && toast("Tick at least one criterion.", null, true); return true; }
       const from = b ? radios.querySelector("input:checked").value : "blank";
+      if (before) before();
       const r = RT.newTask(bank, {name: n, cls: cls.value(), base: b ? b.name : "", year: yearRow.hidden ? "" : yearSel.value, crits: chosen, from});
       done(r.p, r.n);
     });
   };
 
   // Paste a Table: into a new task, or into the current task as a criterion
-  RT.pasteDialog = (bank, target, done, toast) => {
+  RT.pasteDialog = (bank, target, done, toast, before) => {
     let table = null;
     const area = h("div", {class: "rt-paste", contenteditable: "true", "data-ph": "Click here and press ⌘V to paste a rubric table from Google Docs, Sheets or Word."});
     const preview = h("p", {class: "hint"}, "The first row is the levels (1, 2, 3… or 1–2, 3–4…). The first column is the strands (i, ii, iii…).");
@@ -463,9 +466,10 @@
         const n = name.value.trim();
         if (!n){ toast && toast("Give the task a name.", null, true); return true; }
         if (bank.programmes.some(x => x.name === n)){ toast && toast("There's already a rubric or group with that name.", null, true); return true; }
+        if (before) before();
         p = {name: n, criteria: [], task: {base: "", year: "", class: RT.addClass(bank, cls.value())}};
         bank.programmes.push(p);
-      }
+      } else if (before) before();
       const k = RT.applyTable(bank, p, cr, table);
       done(p, cr, k);
     }, {wide: true});
