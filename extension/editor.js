@@ -17,7 +17,11 @@ let pendingReload = false;
 const undo = [];
 
 /* ---------- saving and undo ---------- */
-function snap(){ undo.push(JSON.stringify(bank)); if (undo.length > 60) undo.shift(); }
+function keep(copy){ undo.push(copy); if (undo.length > 60) undo.shift(); }
+function snap(){ keep(JSON.stringify(bank)); }
+// For the dialogs in rubric-tools.js: hold a copy just before the change; it becomes an Undo step only if the change is made.
+let held = null;
+const hold = () => { held = JSON.stringify(bank); };
 let saveTimer = null;
 let base = null;       // the bank as last loaded or saved here (see RT.merge3)
 let dirty = false;     // typed but not stored yet
@@ -115,7 +119,7 @@ function render(){
   if (p.task){
     const list = RT.classes(bank);
     top.append(h("select", {"aria-label": "Class", title: "Class", onchange: e => {
-      if (e.target.value === "\u0001new"){ newClass(c => change(() => { p.task.class = c; })); e.target.value = RT.classOf(p); return; }
+      if (e.target.value === "\u0001new"){ newClass(c => change(() => { p.task.class = RT.addClass(bank, c); })); e.target.value = RT.classOf(p); return; }
       change(() => { p.task.class = e.target.value; });
     }}, list.map(c => opt(c, "🏫 " + c, c === RT.classOf(p))), opt("", "(No Class)", !RT.classOf(p)), opt("\u0001new", "New Class…")));
     const base = RT.base(bank, p), ys = base ? FB.years(base) : [];
@@ -154,7 +158,7 @@ function render(){
     parts.push(h("p", {class: "muted"}, "No criteria yet. Use + Add Criterion or Paste a Table."));
   }
   main.replaceChildren(...parts);
-  for (const t of main.querySelectorAll(".grid textarea")) grow(t);
+  growAll();
 }
 
 function grid(p, cr, yr){
@@ -181,6 +185,16 @@ function grid(p, cr, yr){
   return t;
 }
 function grow(t){ t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+function growAll(){ for (const t of document.querySelectorAll(".grid textarea")) grow(t); }
+let growing = 0;   // a new window width wraps the comments differently, so every cell is measured again
+window.addEventListener("resize", () => { cancelAnimationFrame(growing); growing = requestAnimationFrame(growAll); });
+// Setup → Text Size applies here too
+function applyTextSize(prefs){
+  const z = {m: 1.12, l: 1.25}[prefs && prefs.textSize] || 1;
+  document.documentElement.style.setProperty("--z", z);
+  document.body.style.zoom = z === 1 ? "" : z;
+  growAll();
+}
 function commentBox(p, c){
   let first = true;
   const t = h("textarea", {"aria-label": `${FB.rowLabel(c.criterion, c.strand)} ${c.level}`, title: c.year ? "For " + c.year + " only" : null});
@@ -332,7 +346,7 @@ function newClass(then){
     const n = box.value.trim();
     if (!n){ toast("Give the class a name.", null, true); return true; }
     if (RT.classes(bank).includes(n)){ toast("That class is already here.", null, true); return true; }
-    if (typeof then === "function") { RT.addClass(bank, n); then(n); }
+    if (typeof then === "function") then(n);
     else change(() => RT.addClass(bank, n));
   });
 }
@@ -358,27 +372,23 @@ function deleteClass(c){
 }
 // The dialogs come from rubric-tools.js (shared with the side panel).
 function addCriterion(p){
-  snap();
-  RT.addCriterionDialog(bank, p, (cr, n) => { crit = cr; save(true); render(); toast(n ? `Added ${FB.critShort(cr)} with ${plural(n, "comment")}.` : `Added ${FB.critShort(cr)}. Click a cell to write its comments.`, undoAction); }, toast);
+  RT.addCriterionDialog(bank, p, (cr, n) => { keep(held); crit = cr; save(true); render(); toast(n ? `Added ${FB.critShort(cr)} with ${plural(n, "comment")}.` : `Added ${FB.critShort(cr)}. Click a cell to write its comments.`, undoAction); }, toast, hold);
 }
 function newTask(preset){
-  snap();
-  RT.newTaskDialog(bank, preset, (p2, n) => { sel = p2.name; crit = null; location.hash = encodeURIComponent(p2.name); save(true); render(); toast(`Made “${p2.name}”${n ? " with " + plural(n, "comment") : ""}.`, undoAction); }, toast);
+  RT.newTaskDialog(bank, preset, (p2, n) => { keep(held); sel = p2.name; crit = null; location.hash = encodeURIComponent(p2.name); save(true); render(); toast(`Made “${p2.name}”${n ? " with " + plural(n, "comment") : ""}.`, undoAction); }, toast, hold);
 }
 function pasteTable(p){
-  snap();
-  RT.pasteDialog(bank, p, (p2, cr, n) => { sel = p2.name; crit = cr; location.hash = encodeURIComponent(p2.name); save(true); render(); toast(`Added ${plural(n, "comment")} from the table.`, undoAction); }, toast);
+  RT.pasteDialog(bank, p, (p2, cr, n) => { keep(held); sel = p2.name; crit = cr; location.hash = encodeURIComponent(p2.name); save(true); render(); toast(`Added ${plural(n, "comment")} from the table.`, undoAction); }, toast, hold);
 }
 async function importShared(file){
   let d;
   try { d = JSON.parse(await file.text()); } catch(e){ d = null; }
   if (!RT.isShared(d)){ toast("This isn't a shared MVP Feedback rubric. Import backups and Espanso files under Setup in the side panel.", null, true); return; }
   if (!RT.sharedOK(d)){ toast("This rubric file can't be read, so nothing was added.", null, true); return; }
-  snap();
   const copy = JSON.parse(JSON.stringify(bank));
   let p;
   try { p = RT.addShared(copy, d); } catch(e){ toast("This rubric file can't be read, so nothing was added.", null, true); return; }
-  bank = copy;
+  snap(); bank = copy;
   sel = p.name; crit = null; location.hash = encodeURIComponent(p.name);
   save(true); render();
   toast(`Added “${p.name}”.`, undoAction);
@@ -402,6 +412,7 @@ function noBank(){
     h("p", {class: "muted"}, "Open MVP Feedback in the side panel once first (⌘⇧E), so your comment bank is set up. Then come back here.")));
 }
 chrome.storage.onChanged.addListener((ch, area) => {
+  if (area === "local" && ch.prefs) applyTextSize(ch.prefs.newValue);
   if (area !== "local" || !ch.bank) return;
   const nv = ch.bank.newValue;
   if (nv && bank && base && !absorb(nv)) return;   // our own save, or one already brought in
@@ -424,5 +435,6 @@ window.addEventListener("hashchange", () => { const n = decodeURIComponent(locat
 
 (async () => {
   sel = decodeURIComponent(location.hash.slice(1)) || null;
+  applyTextSize((await chrome.storage.local.get("prefs")).prefs);
   await reload();
 })();

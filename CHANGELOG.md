@@ -7,6 +7,17 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.3.0 (2026-12-24)
+
+- Search also finds rubric comments: while you search, two tabs show how many matches are in Comments and in Rubrics, and each rubric match shows its strand and level.
+- Comments: point at a comment and use ↑ ↓ to move it, as well as dragging. Favourites too.
+- Comments: group names are never cut off, with their counts on a second line.
+- Rubrics: keyboard shortcuts moved behind a ⌨ button, which shows the keys for the rubric you're on (D, R and M for the DP Internal Assessment).
+- Rubrics: a long task name shows in full under the menu, and the menu no longer repeats the year.
+- Text Size now applies to the Rubric Editor too, and long criterion names and the Copy and Insert buttons have more room at Large.
+- Fixed: comments in the Rubric Editor could be cut off after you changed the window's width.
+- Fixed: cancelling New Task Rubric, Add Criterion or Paste a Table no longer uses up an Undo.
+
 ## 1.2.7 (2026-12-24)
 
 - Fixed: with the side panel and the Rubric Editor both open, a change in one could wipe out a change in the other. Both are now kept.

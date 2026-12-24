@@ -29,6 +29,7 @@ const RELEASES = "https://github.com/mvpoirier/mvp-feedback/releases";
 const BUILT_IN = "mvp_espanso.yaml";
 let tab = "rubrics";      // first open starts on Rubrics; after that the last tab used wins
 let q = "";
+let hitTab = null;        // while searching: "comments" or "rubrics", once one of the two has been picked
 const picks = new Map();  // rubric toggles: "group\0criterion\0strand" -> comment id
 const rub = {prog: null, crit: null};   // the rubric and criterion on show (remembered)
 let savedRubric = "";
@@ -180,8 +181,11 @@ const yearFor = p => FB.pickYear(p, p && years[p.name]);
 function favList(){ return bank.favOrder.map(byId).filter(Boolean); }
 
 /* ---------- undo for deletes and big changes ---------- */
-let undoSnap = null;
+let undoSnap = null, heldSnap = null;
 function remember(){ undoSnap = JSON.stringify(bank); }
+// For the dialogs in rubric-tools.js: hold a copy just before the change, and keep it as the Undo step only if the change is made.
+const hold = () => { heldSnap = JSON.stringify(bank); };
+const keepHeld = () => { undoSnap = heldSnap; };
 async function undoLast(){
   if (!undoSnap) return;
   bank = JSON.parse(undoSnap); undoSnap = null;
@@ -234,7 +238,17 @@ function renderList(){
     return;
   }
   const searching = words().length > 0;
+  if (!searching) hitTab = null;
+  const hits = searching ? rubricHits() : [];
   const favs = favList().filter(matchesSearch);
+  if (searching && !prefs.gridInComments){   // the matches in Comments and in Rubrics, one tab each
+    const n = commentHits(favs);
+    const on = n && hits.length ? hitTab || "comments" : hits.length ? "rubrics" : "comments";
+    const seg = (key, label, count) => h("button", {class: on === key ? "on" : "", "aria-pressed": String(on === key), disabled: !count,
+      onclick: () => { hitTab = key; renderList(); list.scrollTop = 0; }}, `${label} ${count}`);
+    list.append(h("div", {class: "seg", role: "group", "aria-label": "Search results"}, seg("comments", "Comments", n), seg("rubrics", "Rubrics", hits.length)));
+    if (on === "rubrics"){ for (const c of hits) list.append(card(c, false)); return; }
+  }
   if (bank.favOrder.length && (!searching || favs.length)) list.append(groupBox({key: FAV, title: "★ Favourites", items: favs, searching}));
   let any = favs.length > 0;
   const empties = [];   // groups with no comments at all fold away under one line
@@ -258,6 +272,17 @@ function renderList(){
 }
 
 // Rubric grid comments (a strand and a level) live in the Rubrics tab, unless Setup says to show them here too.
+// Comments that match the search but only show in the Rubrics tab, in group order.
+function rubricHits(){
+  return bank.programmes.flatMap(p => bank.comments.filter(c => c.programme === p.name && (p.task ? !prefs.gridInComments : FB.yearOK(c, yearFor(p)) && !shownInComments(c, p)) && matchesSearch(c)));
+}
+// How many comments match in the Comments tab (a favourite that is also in its group counts once).
+function commentHits(favs){
+  const ids = new Set(favs.map(c => c.id));
+  for (const p of bank.programmes) if (!p.task || prefs.gridInComments) for (const c of bank.comments)
+    if (c.programme === p.name && FB.yearOK(c, yearFor(p)) && shownInComments(c, p) && matchesSearch(c)) ids.add(c.id);
+  return ids.size;
+}
 function shownInComments(c, p){ return prefs.gridInComments || !FB.isGridComment(c, p); }
 function groupBox({key, title, p, items, searching}){
   const fav = key === FAV, open = searching || isOpen(key);
@@ -265,9 +290,9 @@ function groupBox({key, title, p, items, searching}){
   const inRubrics = fav ? 0 : bank.comments.filter(c => c.programme === key && FB.yearOK(c, yearFor(p)) && !shownInComments(c, p)).length;
   const head = h("div", {class: "gh" + (fav ? " fav" : ""), "data-group": key},
     fav ? null : h("span", {class: "grip", title: "Drag to move this group", "aria-hidden": "true"}, "⋮⋮"),
-    h("button", {class: "caret", "aria-expanded": String(open), onclick: () => toggleGroup(key)}, open ? "▾" : "▸",
+    h("button", {class: "caret", "aria-expanded": String(open), onclick: () => toggleGroup(key)}, h("span", null, open ? "▾" : "▸"),
       h("span", {class: "gt"}, title), h("span", {class: "n", title: inRubrics ? `${plural(inRubrics, "rubric comment")} in this group ${inRubrics === 1 ? "is" : "are"} picked from the Rubrics tab. Setup can show them here too.` : null},
-        inRubrics ? `(${total} · ${inRubrics} in Rubrics)` : `(${total})`)),
+        (searching ? `${items.length} of ${plural(total, "comment")}` : plural(total, "comment")) + (inRubrics ? ` · ${inRubrics} in Rubrics` : ""))),
     p && FB.years(p).length && open ? yearSwitch(p) : null,
     fav ? h("span", {class: "pin muted"}, "pinned") :
       h("button", {class: "icon", title: "Rename, edit or delete this group", "aria-label": "Group options", onclick: e => groupMenu(e, p)}, "⋯"));
@@ -276,7 +301,7 @@ function groupBox({key, title, p, items, searching}){
   dropOnHeader(head, key, "");
   if (!open) return box;
   if (fav){
-    for (const c of items) box.append(card(c, true));
+    items.forEach((c, i) => box.append(card(c, true, items[i - 1], items[i + 1])));
     return box;
   }
   if (!items.length && !searching){
@@ -296,19 +321,24 @@ function groupBox({key, title, p, items, searching}){
         h("span", {class: "sc"}, folded ? "▸" : "▾"), cr, h("span", {class: "n"}, ` (${these.length})`));
       dropOnHeader(sh, key, cr); box.append(sh);
     }
-    if (!folded) for (const c of these) box.append(card(c, false));
+    if (!folded) these.forEach((c, i) => box.append(card(c, false, these[i - 1], these[i + 1])));
   }
   return box;
 }
 
-function card(c, inFav){
+// above and below: the comments beside it in its section, for ↑ and ↓
+function card(c, inFav, above, below){
+  const inGrid = searchingNow() && FB.isGridComment(c, progByName(c.programme));
+  const mover = (icon, label, target, after) => h("button", {class: "icon", title: label, "aria-label": label, disabled: !target,
+    onclick: e => { e.stopPropagation(); moveBy(c, target, after, inFav, label); }}, icon);
   const el = h("div", {class: "card", tabindex: "0", role: "button", title: "Click to insert at your cursor", "data-id": c.id},
     searchingNow() ? null : h("span", {class: "grip", title: "Drag to move", "aria-hidden": "true"}, "⋮⋮"),
     h("button", {class: "star" + (c.fav ? " on" : ""), title: c.fav ? "Remove from favourites" : "Add to favourites",
       "aria-label": c.fav ? "Remove from favourites" : "Add to favourites", "aria-pressed": String(!!c.fav),
       onclick: e => { e.stopPropagation(); toggleFav(c.id); }}, c.fav ? "★" : "☆"),
-    h("div", {class: "text"}, ...highlighted(c.replace),
+    h("div", {class: "text"}, inGrid ? h("span", {class: "chip"}, FB.rowLabel(c.criterion, c.strand) + " · " + c.level) : null, ...highlighted(c.replace),
       inFav || searchingNow() ? h("span", {class: "from muted"}, c.programme + (c.criterion ? " · " + c.criterion : "")) : null),
+    above || below ? h("div", {class: "mv"}, mover("↑", "Move Up", above, false), mover("↓", "Move Down", below, true)) : null,
     h("div", {class: "acts"},
       h("button", {class: "icon", title: "Edit", "aria-label": "Edit comment", onclick: e => { e.stopPropagation(); openEdit(c); }}, "✎"),
       h("button", {class: "icon", title: "Copy", "aria-label": "Copy comment", onclick: e => { e.stopPropagation(); copy(c.replace, "Copied."); }}, "⧉")));
@@ -318,6 +348,18 @@ function card(c, inFav){
   return el;
 }
 const searchingNow = () => words().length > 0;
+// ↑ and ↓ on a comment: swap it with its neighbour, then keep it under the mouse and in focus so it can be moved again.
+async function moveBy(c, target, after, inFav, label){
+  if (!target || searchingNow()) return;
+  const find = () => [...document.querySelectorAll("#list .card")].find(x => x.dataset.id === c.id && !!x.closest(".gbox").querySelector(".gh.fav") === inFav);
+  const was = find(), y = was && was.getBoundingClientRect().top;
+  if (inFav) await placeFav(c.id, target.id, after); else await moveComment(c.id, c.programme, c.criterion, target.id, after);
+  const el = find(); if (!el) return;
+  const z = Number(document.body.style.zoom) || 1;
+  if (was) $("#list").scrollTop += (el.getBoundingClientRect().top - y) / z;
+  const b = el.querySelector(`.mv [aria-label="${label}"]`);
+  (b && !b.disabled ? b : el).focus({preventScroll: true});
+}
 
 async function toggleFav(id){
   const c = byId(id); if (!c) return;
@@ -574,8 +616,8 @@ function groupMenu(e, p){
     h("button", {class: "danger", onclick: () => { closeMenus(); deleteGroup(p, n); }}, "Delete Group"));
   e.currentTarget.closest(".gh").append(m);
 }
-function closeMenus(){ for (const m of document.querySelectorAll(".menu.pop")) m.remove(); for (const b of document.querySelectorAll(".r-row .icon.big[aria-expanded]")) b.setAttribute("aria-expanded", "false"); $("#addMenu").hidden = true; $("#addBtn").setAttribute("aria-expanded", "false"); }
-document.addEventListener("click", e => { if (!e.target.closest(".menu, #addBtn, .gh .icon")) closeMenus(); });
+function closeMenus(){ for (const m of document.querySelectorAll(".menu.pop, .kpop")) m.remove(); for (const b of document.querySelectorAll(".r-row button[aria-expanded]")) b.setAttribute("aria-expanded", "false"); $("#addMenu").hidden = true; $("#addBtn").setAttribute("aria-expanded", "false"); }
+document.addEventListener("click", e => { if (!e.target.closest(".menu, .kpop, #addBtn, .gh .icon")) closeMenus(); });
 function deleteGroup(p, n){
   openDialog("Delete Group?", [h("p", null, n ? `This deletes “${p.name}” and its ${plural(n, "comment")}. You can undo straight afterwards.` : `This deletes the empty group “${p.name}”.`)],
     [h("span", {class: "grow"}), btn("Cancel", "cancel"), btn("Delete Group", "ok", "danger")],
@@ -684,16 +726,18 @@ function renderRubrics(){
   // MVP Rubrics: Mike Poirier's built-in rubrics; My Rubrics: the teacher's own, including copies of built-in ones
   const items = inClass(here);
   const mvp = items.filter(isMVPRubric), own = items.filter(x => !isMVPRubric(x));
-  const rubricOpt = x => opt(x.name, (x.task ? "📋 " : "") + x.name + (x.task && x.task.year ? " · " + x.task.year : ""), x.name === p.name);
+  const rubricOpt = x => opt(x.name, (x.task ? "📋 " : "") + x.name, x.name === p.name);   // the year shows beside the class
   const menuBtn = h("button", {class: "icon big", title: "Edit, add, duplicate, share or delete", "aria-label": "Rubric options", "aria-haspopup": "menu", "aria-expanded": "false", onclick: e => rubricMenu(e, p)}, "⋯");
   box.append(h("div", {class: "r-row"}, h("span", {class: "r-lbl"}, "Class"),
     h("select", {class: "field", "aria-label": "Class", onchange: e => { const list = inClass(e.target.value); if (list.length){ rub.prog = list[0].name; rub.crit = null; } render(); }},
       classList.map(c => opt(c, clsLabel(c), c === here))),
     p.task ? (p.task.year ? h("span", {class: "r-year"}, p.task.year) : null) : yearSwitch(p)));
   box.append(h("div", {class: "r-row"}, h("span", {class: "r-lbl"}, here === RT.LIBRARY ? "Rubric" : "Task"),
-    h("select", {class: "field", "aria-label": "Rubric", onchange: e => { rub.prog = e.target.value; rub.crit = null; render(); }},
+    h("select", {class: "field", "aria-label": "Rubric", title: p.name, onchange: e => { rub.prog = e.target.value; rub.crit = null; render(); }},
       mvp.length && own.length ? [h("optgroup", {label: "MVP Rubrics"}, mvp.map(rubricOpt)), h("optgroup", {label: "My Rubrics"}, own.map(rubricOpt))] : items.map(rubricOpt)),
+    h("button", {class: "btn keys", title: "Keyboard shortcuts for marking", "aria-label": "Keyboard shortcuts", "aria-expanded": "false", onclick: e => keysHelp(e, FB.levels(p, crit))}, "⌨"),
     menuBtn));
+  box.append(h("div", {class: "r-full muted", hidden: true}, p.name));
   box.append(h("div", {class: "r-crits"}, crits.map(cr => {
     const n = [...picks.keys()].filter(k => k.startsWith(pickKey(p.name, cr, ""))).length;
     return h("button", {class: "r-crit" + (cr === crit ? " on" : ""), title: cr, onclick: () => { rub.crit = cr; render(); }},
@@ -728,11 +772,18 @@ function renderRubrics(){
     row.append(lv);   // the comment itself shows in the Feedback list below, so these buttons never move
     box.append(row);
   }
-  box.append(h("p", {class: "hint r-keys"}, "Keyboard: ", h("kbd", null, levels.length > 1 ? "1–" + Math.min(9, keyMax(levels)) : "1"), " pick a level · ", h("kbd", null, "↑ ↓"), " strand · ",
-    h("kbd", null, "← →"), " criterion · ", h("kbd", null, "0"), " clear · ", h("kbd", null, "⌘↩"), " Insert", h("br"), "Click the panel once first so it hears the keys."));
   renderTray();
+  fitName();
   if (hoverKey) showPreview(box.querySelector(`[data-pv="${CSS.escape(hoverKey)}"]`));   // keep the preview after a click
 }
+// A task name too long for the menu shows in full under it.
+function fitName(){
+  const s = $("#rubrics select[aria-label=Rubric]"), full = $("#rubrics .r-full"); if (!s || !full || !s.clientWidth) return;
+  const cs = getComputedStyle(s), ctx = document.createElement("canvas").getContext("2d");
+  ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  full.hidden = ctx.measureText(s.selectedOptions[0].textContent).width <= s.offsetWidth - 42;   // 42: its padding and arrow
+}
+window.addEventListener("resize", fitName);
 function rubricText(){ return rubricPicks().map(c => c.replace.trim()).join("\n\n"); }   // a blank line between strand comments
 function critTitle(crit){ const L = FB.letter(crit); return L ? "Criterion " + L : crit; }
 // A best-fit hint: the average position of the chosen strand levels in this rubric's level list. The teacher decides the mark.
@@ -895,7 +946,7 @@ function renderSetup(){
       extraSites.map(p => h("li", null, h("span", null, p.replace(/^https?:\/\//, "").replace(/\/\*$/, "")),
         h("button", {class: "btn ghost small", onclick: () => removeSite(p)}, "Remove")))),
     h("div", {class: "row"}, siteInput, h("button", {class: "btn small", onclick: () => allowSite(siteInput.value)}, "Allow Site")),
-    h("p", {class: "hint"}, "On other sites, Insert copies the comment instead, so you can paste it with ⌘V. Press ⌘⇧E to open or close MVP Feedback, and ⌘K to search. On the Rubrics tab, number keys pick a level, the arrow keys move between strands and criteria, and ⌘Return inserts.")));
+    h("p", {class: "hint"}, "On other sites, Insert copies the comment instead, so you can paste it with ⌘V. Press ⌘⇧E to open or close MVP Feedback, and ⌘K to search. On the Rubrics tab, number keys (or D, R and M) pick a level, the arrow keys move between strands and criteria, and ⌘Return inserts.")));
   const now = changes.find(c => c.version === VERSION);
   box.append(card2(`✨ What's New in ${VERSION}`,
     now ? h("ul", {class: "news"}, now.notes.map(n => h("li", null, n))) : h("p", {class: "muted"}, "Notes for this version are on GitHub."),
@@ -1239,32 +1290,32 @@ function rubricMenu(e, p){
     p.task ? item("Delete Task Rubric", () => deleteGroup(p, bank.comments.filter(c => c.programme === p.name).length), "danger") : null);
   btn.closest(".r-row").append(m); btn.setAttribute("aria-expanded", "true");
 }
-// The dialogs come from rubric-tools.js (shared with the Rubric Editor). A snapshot is kept first, so Undo works.
+// The dialogs come from rubric-tools.js (shared with the Rubric Editor). Undo works once the change is made; Cancel leaves the last Undo step alone.
 function addCriterion(p){
-  remember();
   RT.addCriterionDialog(bank, p, async (cr, n) => {
+    keepHeld();
     rub.prog = p.name; rub.crit = cr;
     await save(); render();
     toast(n ? `Added ${FB.critShort(cr)} with ${plural(n, "comment")}.` : `Added ${FB.critShort(cr)}. Tap a + to write its comments, or use the Rubric Editor.`, {label: "Undo", run: undoLast});
-  }, toast);
+  }, toast, hold);
 }
 function newTask(preset){
   if (!bank) return;
-  remember();
   RT.newTaskDialog(bank, preset || {}, async (p2, n) => {
+    keepHeld();
     rub.prog = p2.name; rub.crit = null;
     await save(); render();
     toast(`Made “${p2.name}”${n ? " with " + plural(n, "comment") : ""}.`, {label: "Undo", run: undoLast});
-  }, toast);
+  }, toast, hold);
 }
 function pasteTable(p){
   if (!bank) return;
-  remember();
   RT.pasteDialog(bank, p, async (p2, cr, n) => {
+    keepHeld();
     rub.prog = p2.name; rub.crit = cr;
     await save(); render();
     toast(`Added ${plural(n, "comment")} from the table.`, {label: "Undo", run: undoLast});
-  }, toast);
+  }, toast, hold);
 }
 function duplicateRubric(p){
   const name = h("input", {type: "text", required: true, value: "", placeholder: "For example: Y9 U4 Lab Design"});
@@ -1539,6 +1590,23 @@ function levelForKey(levels, key){
   const hits = levels.filter(l => l.trim().toLowerCase().startsWith(key.toLowerCase()));
   return hits.length === 1 ? hits[0] : null;
 }
+// The keys that pick a level, for the ⌨ list: "1–8", or the letters when the levels have no numbers (D R M).
+function levelKeys(levels){
+  const letters = levels.map(l => l.trim()[0]);
+  if (!levels.some(l => /\d/.test(l)) && letters.every(x => levelForKey(levels, x))) return letters.map(x => x.toUpperCase()).join(" ");
+  const max = Math.min(9, keyMax(levels)); return max > 1 ? "1–" + max : "1";
+}
+function keysHelp(e, levels){
+  e.stopPropagation();
+  const b = e.currentTarget, row = b.closest(".r-row"), wasOpen = !!row.querySelector(".kpop");
+  closeMenus(); hidePreview();
+  if (wasOpen) return;
+  const rows = [[levelKeys(levels), "Pick a level"], ["↑ ↓", "Change strand"], ["← →", "Change criterion"], ["0", "Clear a strand"], ["⌘↩", "Insert"]];
+  row.append(h("div", {class: "kpop", role: "note"}, rows.flatMap(([k, t]) => [h("kbd", null, k), h("span", null, t)]),
+    h("p", {class: "hint"}, "Click the panel once first so it hears the keys.")));
+  b.setAttribute("aria-expanded", "true");
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.querySelector(".kpop")){ closeMenus(); const b = $(".r-row .keys"); if (b) b.focus(); } });
 const keyMax = levels => { const all = levels.flatMap(l => (l.match(/\d+/g) || []).map(Number)); return all.length ? Math.max(...all) : levels.length; };
 function kbPreview(){
   const row = document.querySelectorAll("#rubrics .r-strand")[kb];

@@ -2,6 +2,7 @@
 
 ## Where Things Stand (2026-12-24)
 
+- MVP Feedback 1.3.0 (2026-12-24, Mike picked mock-up B, Tidy Panels): search tabs for Comments and Rubrics (`rubricHits`, `hitTab`), ↑ ↓ on comments (`moveBy`), ⌨ keys list (`keysHelp`), full task name under the menu (`fitName`), Text Size in the Rubric Editor. The dialogs in `rubric-tools.js` take a `before` callback, so an Undo step is only kept when the change is made.
 - MVP Feedback 1.2.7 (2026-12-24, full audit, Mike's go): **the side panel and Rubric Editor no longer overwrite each other**. Every save goes through `RT.locked` and combines both copies with `RT.merge3` (`rubric-tools.js`); each window keeps `base`, the bank as last loaded or saved, and takes in the other's saves with `absorb`. Never write `bank` to storage without that. Also: Y11 U2 bank keys corrected and existing banks repaired once (`fileY11Comments`), grid renames move comments, `followPicks` keeps picks on renamed or moved comments.
 - MVP Feedback 1.2.6 (2026-12-17, Mike): **Insert is back on Rubrics** beside Copy (⌘Return inserts again); **Auto-Clear** applies to both (`copyRubric`, `insertRubric`, `undoClear` in `sidepanel.js`; Insert clears after an insert or a fallback copy; `insert()` now returns true, "copied" or false).
 - MVP Feedback 1.2.5 (2026-12-16): **Insert button removed from Rubrics**; Copy is the main button and an **Auto-Clear** switch (`prefs.autoClear`, default on, carries over an old "clear after Insert" off) sits beside it. `copyRubric` in `sidepanel.js` copies, then clears with Undo; ⌘Return copies. Comments tab Insert is unchanged. **Y11 U2 Div 1–8 reworded** (from Mike's U2 Vehicle Safety share file; Di, Dii, Diii already matched). New `rewrittenStrands` field in `task-rubrics.js` (key `id/criterion#strand@1.2.5`) swaps the old shipped text for the new once in existing banks, leaving edited comments alone; `mvp_espanso.yaml` Div lines edited in place (the merge tool would have kept both).
@@ -13,5 +14,4 @@
 
 ## Open Work
 
-- **1.3.0 polish** (8 items): plan in https://claude.ai/artifact/UtuYYWmjPAEjb4MWvhayCK. Mike asked to see mock-ups before it is built (24 Dec 2026).
 - Mike to confirm the site and the download work after Pages is turned on.
