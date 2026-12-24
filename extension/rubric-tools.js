@@ -184,6 +184,112 @@
     return n;
   };
 
+  /* ---------- two windows open at once (1.2.7) ---------- */
+  // The side panel and the Rubric Editor each keep a copy of the bank. Before a save, and whenever the other one saves,
+  // the two copies are combined: base is the bank both started from, mine is this window's copy, theirs is what is stored.
+  // A change made on one side is kept; where both changed the same thing, this window's change wins.
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const byKey = (list, key) => new Map((list || []).map(x => [x[key], x]));
+  // Lists of names (criteria, strands, classes, favourites): additions and removals from both sides.
+  // The order is this window's if it changed the list, otherwise the other's; anything else goes in after its old neighbour.
+  function mergeList(base, mine, theirs){
+    base = base || []; mine = mine || []; theirs = theirs || [];
+    if (eq(mine, base)) return [...theirs];
+    if (eq(theirs, base)) return [...mine];
+    const b = new Set(base), m = new Set(mine), t = new Set(theirs);
+    const keep = x => (m.has(x) && t.has(x)) || !b.has(x);
+    const common = list => list.filter(x => b.has(x) && m.has(x) && t.has(x));
+    const mineFirst = !eq(common(mine), common(base));
+    const lead = mineFirst ? mine : theirs, other = mineFirst ? theirs : mine;
+    const out = lead.filter(keep);
+    other.forEach((x, i) => {
+      if (out.includes(x) || !keep(x)) return;
+      let at = 0;
+      for (let j = i - 1; j >= 0; j--){ const k = out.indexOf(other[j]); if (k >= 0){ at = k + 1; break; } }
+      out.splice(at, 0, x);
+    });
+    return out;
+  }
+  // One value at a time, for objects such as a comment or a criterion's strands.
+  function mergeFields(base, mine, theirs, special = {}){
+    base = base || {}; mine = mine || {}; theirs = theirs || {};
+    const out = {};
+    for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])){
+      const v = eq(mine[k], base[k]) ? theirs[k] : eq(theirs[k], base[k]) || !special[k] ? mine[k] : special[k](base[k], mine[k], theirs[k]);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  const PROG = {criteria: mergeList, levels: mergeList, years: mergeList, critLevels: (b, m, t) => mergeFields(b, m, t),
+    strands: (b, m, t) => mergeFields(b, m, t, Object.fromEntries([...Object.keys(m || {}), ...Object.keys(t || {})].map(k => [k, mergeList]))),
+    task: (b, m, t) => mergeFields(b, m, t)};
+  // Groups are known by name, so work out which ones a side renamed from where its comments went.
+  function renames(base, side){
+    const out = new Map(), old = new Set(base.programmes.map(p => p.name)), now = new Set(side.programmes.map(p => p.name));
+    const at = byKey(side.comments, "id");
+    base.programmes.forEach((p, i) => {
+      if (now.has(p.name)) return;
+      const mine = base.comments.filter(c => c.programme === p.name), n = {};
+      for (const c of mine){ const s = at.get(c.id); if (s && now.has(s.programme) && !old.has(s.programme)) n[s.programme] = (n[s.programme] || 0) + 1; }
+      const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0], here = side.programmes[i];
+      if (top) out.set(p.name, top[0]);
+      else if (!mine.length && here && !old.has(here.name) && same(here.criteria, p.criteria)) out.set(p.name, here.name);
+    });
+    return out;
+  }
+  function renamed(bank, map){
+    const b = clone(bank), to = n => map.has(n) ? map.get(n) : n;
+    if (!map.size) return b;
+    for (const p of b.programmes){ p.name = to(p.name); if (p.task && p.task.base) p.task.base = to(p.task.base); }
+    for (const c of b.comments) c.programme = to(c.programme);
+    return b;
+  }
+  RT.renames = renames;
+  RT.merge3 = (base0, mine0, theirs0) => {
+    const full = b => Object.assign({}, b, {programmes: b.programmes || [], comments: b.comments || []});
+    base0 = full(base0); mine0 = full(mine0); theirs0 = full(theirs0);
+    const rm = renames(base0, mine0), rt = renames(base0, theirs0);
+    const forBase = new Map([...rt, ...rm]), forMine = new Map([...rt].filter(([k]) => !rm.has(k)));
+    const forTheirs = new Map(rm); for (const [k, v] of rt) if (rm.has(k)) forTheirs.set(v, rm.get(k));
+    const base = renamed(base0, forBase), mine = renamed(mine0, forMine), theirs = renamed(theirs0, forTheirs);
+    const out = Object.assign({}, theirs, mergeFields(
+      Object.assign({}, base, {programmes: 0, comments: 0}), Object.assign({}, mine, {programmes: 0, comments: 0}), Object.assign({}, theirs, {programmes: 0, comments: 0}),
+      {classes: mergeList, favOrder: mergeList}));
+    const join = (key, special, changed) => {   // changed: an edit that saves an item the other side deleted
+      const f = key === "comments" ? "id" : "name";
+      const b = byKey(base[key], f), m = byKey(mine[key], f), t = byKey(theirs[key], f), ids = x => x[key].map(y => y[f]);
+      let order = mergeList(ids(base), ids(mine), ids(theirs));
+      const rescued = [...b.keys()].filter(id => !order.includes(id) && ((m.has(id) && changed(b.get(id), m.get(id))) || (t.has(id) && changed(b.get(id), t.get(id)))));
+      order = order.concat(rescued);
+      return order.map(id => m.has(id) && t.has(id) ? mergeFields(b.get(id), m.get(id), t.get(id), special) : clone(m.get(id) || t.get(id)));
+    };
+    out.comments = join("comments", {}, (x, y) => x.replace !== y.replace);
+    out.programmes = join("programmes", PROG, () => false);
+    // a kept comment always has its group and criterion
+    for (const c of out.comments){
+      let p = out.programmes.find(x => x.name === c.programme);
+      if (!p){ p = clone([...mine.programmes, ...theirs.programmes].find(x => x.name === c.programme) || {name: c.programme, criteria: []}); out.programmes.push(p); }
+      if (c.criterion && !(p.criteria || (p.criteria = [])).includes(c.criterion)) p.criteria.push(c.criterion);
+    }
+    const fav = new Set(out.comments.filter(c => c.fav).map(c => c.id));
+    out.favOrder = (out.favOrder || []).filter(id => fav.has(id));
+    for (const id of fav) if (!out.favOrder.includes(id)) out.favOrder.push(id);
+    return out;
+  };
+  // Combine into this window's bank without replacing its objects, so a cell being typed in stays connected.
+  RT.absorb = (bank, base, theirs) => {
+    const merged = RT.merge3(base, bank, theirs);
+    const into = (list, next, key) => { const have = byKey(list, key); return next.map(x => {
+      const o = have.get(x[key]); if (!o) return x;
+      for (const k of Object.keys(o)) if (!(k in x)) delete o[k];
+      return Object.assign(o, x);
+    }); };
+    const comments = into(bank.comments, merged.comments, "id"), programmes = into(bank.programmes, merged.programmes, "name");
+    Object.assign(bank, merged, {comments, programmes});
+  };
+  // Only one window writes the bank at a time.
+  RT.locked = fn => navigator.locks ? navigator.locks.request("mvp-feedback-bank", fn) : fn();
+
   /* ---------- share a task rubric as a file ---------- */
   RT.shareData = (bank, p) => {
     const prog = clone(p);

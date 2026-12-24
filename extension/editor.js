@@ -13,27 +13,41 @@ let bank = null;
 let sel = null;        // the rubric on show (its name)
 let crit = null;       // the criterion on show
 let viewYear = {};     // general rubrics with years (MYP 3 / MYP 5): the year whose comments show
-let lastWrite = 0;     // updatedAt of our own last save, so our own change isn't reloaded
 let pendingReload = false;
 const undo = [];
 
 /* ---------- saving and undo ---------- */
 function snap(){ undo.push(JSON.stringify(bank)); if (undo.length > 60) undo.shift(); }
 let saveTimer = null;
+let base = null;       // the bank as last loaded or saved here (see RT.merge3)
+let dirty = false;     // typed but not stored yet
+// Bring in what the side panel stored since then. Undo steps get it too, so undoing here never undoes the side panel.
+function absorb(stored){
+  if (!stored || !bank || !base || stored.updatedAt <= base.updatedAt) return false;
+  for (let i = 0; i < undo.length; i++) undo[i] = JSON.stringify(RT.merge3(base, JSON.parse(undo[i]), stored));
+  RT.absorb(bank, base, stored);
+  base = JSON.parse(JSON.stringify(stored));
+  return true;
+}
+function store(){
+  bank.updatedAt = Math.max(Date.now(), ((base && base.updatedAt) || 0) + 1);
+  base = JSON.parse(JSON.stringify(bank)); dirty = false;
+  return chrome.storage.local.set({bank});
+}
 function save(now){
-  clearTimeout(saveTimer);
-  // The side panel may have changed the bank (such as a star) since this copy was loaded: keep its stars and their order.
-  const go = async () => {
+  clearTimeout(saveTimer); dirty = true;
+  const go = () => RT.locked(async () => {
     const {bank: stored} = await chrome.storage.local.get("bank");
-    if (stored && stored.updatedAt !== lastWrite && Array.isArray(stored.comments)){
-      const star = new Map(stored.comments.map(c => [c.id, !!c.fav]));
-      for (const c of bank.comments) if (star.has(c.id)){ if (star.get(c.id)) c.fav = true; else delete c.fav; }
-      bank.favOrder = (stored.favOrder || []).filter(id => bank.comments.some(c => c.id === id && c.fav));
-    }
-    bank.updatedAt = lastWrite = Date.now(); chrome.storage.local.set({bank});
-  };
+    const more = absorb(stored);
+    await store();
+    if (more) refresh();
+  });
   if (now) go(); else saveTimer = setTimeout(go, 350);
 }
+// Closing the tab straight after typing: store it now, there is no time to wait.
+function flush(){ if (dirty && bank){ clearTimeout(saveTimer); store(); } }
+window.addEventListener("pagehide", flush);
+document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 function undoLast(){
   if (!undo.length){ toast("Nothing to undo."); return; }
   bank = JSON.parse(undo.pop()); save(true); render(); toast("Undone.");
@@ -114,7 +128,7 @@ function render(){
   top.append(...[h("span", {class: "sp"}),
     h("button", {class: "btn", title: "Undo the last change (⌘Z)", onclick: undoLast}, "↶ Undo"),
     p.task ? h("button", {class: "btn", onclick: () => duplicate(p)}, "Duplicate") : h("button", {class: "btn", onclick: () => newTask({base: p.name, year: yr})}, "New Task Rubric From This"),
-    p.task ? h("button", {class: "btn", onclick: () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import a Shared Rubric in MVP Feedback."); }}, "Share File") : null,
+    p.task ? h("button", {class: "btn", onclick: () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import File in MVP Feedback."); }}, "Share File") : null,
     p.task ? h("button", {class: "btn danger", onclick: () => deleteTask(p)}, "Delete") : null].filter(Boolean));
 
   const tabs = h("div", {class: "ctabs"}, crits.map(cr => {
@@ -171,10 +185,11 @@ function commentBox(p, c){
   let first = true;
   const t = h("textarea", {"aria-label": `${FB.rowLabel(c.criterion, c.strand)} ${c.level}`, title: c.year ? "For " + c.year + " only" : null});
   t.value = c.replace;
-  t.addEventListener("input", () => { if (first){ snap(); first = false; } c.replace = t.value; grow(t); save(); });
+  t.addEventListener("focus", () => { if (t.value !== c.replace){ t.value = c.replace; grow(t); } });   // changed in the side panel meanwhile
+  t.addEventListener("input", () => { if (first){ snap(); first = false; } if (!bank.comments.includes(c)) bank.comments.push(c); c.replace = t.value; grow(t); save(); });
   t.addEventListener("blur", () => {
     if (!t.value.trim()){ bank.comments = bank.comments.filter(x => x !== c); save(true); render(); toast("Comment removed.", undoAction); }
-    if (pendingReload) reload();
+    if (pendingReload) setTimeout(refresh);   // once the click has landed: going straight to another cell keeps it
   });
   return t;
 }
@@ -188,11 +203,12 @@ function newBox(p, cr, s, l, yr){
       if (!p.task && FB.years(p).length && yr) c.year = yr;
       bank.comments.push(c); t.classList.remove("empty");
     }
+    if (!bank.comments.includes(c)) bank.comments.push(c);
     c.replace = t.value; grow(t); save();
   });
   t.addEventListener("blur", () => {
     if (c && !t.value.trim()){ bank.comments = bank.comments.filter(x => x !== c); c = null; save(true); }
-    if (pendingReload) reload();
+    if (pendingReload) setTimeout(refresh);   // once the click has landed: going straight to another cell keeps it
   });
   return t;
 }
@@ -372,8 +388,12 @@ async function importShared(file){
 async function reload(){
   pendingReload = false;
   const {bank: b} = await chrome.storage.local.get("bank");
-  bank = b || null;
-  if (bank){ bank.programmes = bank.programmes || []; bank.comments = bank.comments || []; }
+  if (bank && b) absorb(b);
+  else {
+    bank = b || null;
+    if (bank){ bank.programmes = bank.programmes || []; bank.comments = bank.comments || []; }
+    base = bank && JSON.parse(JSON.stringify(bank));
+  }
   if (bank) render(); else noBank();
 }
 function noBank(){
@@ -384,11 +404,15 @@ function noBank(){
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== "local" || !ch.bank) return;
   const nv = ch.bank.newValue;
-  if (nv && nv.updatedAt === lastWrite) return;   // our own save
+  if (nv && bank && base && !absorb(nv)) return;   // our own save, or one already brought in
+  refresh();
+});
+// Show changes from the side panel, but never under someone typing: then it waits until they leave the box.
+function refresh(){
   const a = document.activeElement;
   if (document.querySelector("dialog[open]") || (a && a.tagName === "TEXTAREA") || (a && a.tagName === "INPUT")){ pendingReload = true; return; }
   reload();
-});
+}
 document.addEventListener("keydown", e => {
   const a = document.activeElement;
   if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === "z" && !(a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")) && !document.querySelector("dialog[open]")){

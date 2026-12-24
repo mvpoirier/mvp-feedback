@@ -7,6 +7,18 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.2.7 (2026-12-24)
+
+- Fixed: with the side panel and the Rubric Editor both open, a change in one could wipe out a change in the other. Both are now kept.
+- Fixed: on a new install, Y11 U2 Physics Criteria D was empty and its comments sat in a group called Other. They move back into the rubric once, with any edits you made.
+- Fixed: renaming a grid's levels, strands or years in Setup → Rubric Grids emptied its cells. Comments now move to the new name, MVP Feedback warns you before any would drop out of the grid, and there's an Undo.
+- Fixed: when Insert had to copy instead, Auto-Clear turned off your picks with no Undo. Undo is there now.
+- Fixed: renaming a rubric, or moving a comment to another strand, while levels were picked could leave hidden picks and put two comments for one strand into Feedback.
+- Fixed: renaming a general rubric such as MYP Sciences in the side panel cut its task rubrics off from it.
+- Fixed: closing the Rubric Editor straight after typing could lose the last words.
+- Messages on the Rubrics tab sit above the Feedback bar instead of covering it.
+- Setup's import button is now **Import File…**, because it also takes backups and .yml files.
+
 ## 1.2.6 (2026-12-17)
 
 - Insert is back on the Rubrics tab, next to Copy, and ⌘Return inserts again. The **Auto-Clear** switch now applies to both: after a Copy or an Insert it turns off your picks, ready for the next student, and Undo brings them back.
