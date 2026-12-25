@@ -16,4 +16,4 @@
 
 ## Open Work
 
-- Mike to confirm the site and the download work after Pages is turned on.
+- Review 06 (Insert in real Google Docs and ManageBac) is Open: it needs Mike's Google account.
