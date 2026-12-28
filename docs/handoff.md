@@ -1,6 +1,9 @@
 # Handoff
 
-## Where Things Stand (2026-12-24)
+## Where Things Stand (2026-12-28)
+
+- MVP Feedback 1.5.1 (2026-12-28, third audit; Mike chose "Fix and publish" through Workflow HQ): `mergeGrid` (a merged criterion brings its own columns; task rows and columns are added when a new comment needs them), `want` in `openEdit`, Espanso export brought level with Espanso Helper's (`oneLine`, `noteText`, `keyCounter`, quoted blank endings), `RT.onTop` (messages above dialogs, a popover), js-yaml 4.1.1. Speed was measured and is fine: opens in under 0.3 s, and searching 3,000 comments takes under 0.4 s.
+- Ideas for Mike to decide: `docs/ideas/README.md`.
 
 - MVP Feedback 1.5.0 (2026-12-24, released on Mike's go): Just This Time (`openReword`, `reworded`, `textOf` in `sidepanel.js`). `reworded` lives in memory only: never write it to storage, it could name a student.
 - MVP Feedback 1.4.0 (2026-12-24, second audit round): `mergeIn` compares task rubric comments cell by cell; earlier copies of the bank in storage key `copies` (`RT.keepCopy`, `RT.dailyCopy`, `openCopies`); `exportedAt`; shortcuts through `RT.keys` and `RT.cmd` (⌘ on a Mac, Ctrl elsewhere). Browser checks are now in the repo: `node tools/test.js`.

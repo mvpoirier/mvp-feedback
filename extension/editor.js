@@ -63,6 +63,7 @@ function change(fn){ snap(); fn(); save(true); render(); }
 let toastTimer;
 function toast(msg, action, warn){
   const t = $("#toast"); t.replaceChildren(h("span", null, msg));
+  RT.onTop(t);
   if (action) t.append(h("button", {onclick: () => { t.classList.remove("show"); action.run(); }}, action.label));
   t.classList.toggle("warn", !!warn); t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), action ? 8000 : warn ? 6000 : 2200);
@@ -204,7 +205,11 @@ function commentBox(p, c){
   t.addEventListener("focus", () => { if (t.value !== c.replace){ t.value = c.replace; grow(t); } });   // changed in the side panel meanwhile
   t.addEventListener("input", () => { if (first){ snap(); first = false; } if (!bank.comments.includes(c)) bank.comments.push(c); c.replace = t.value; grow(t); save(); });
   t.addEventListener("blur", () => {
-    if (!t.value.trim()){ bank.comments = bank.comments.filter(x => x !== c); save(true); render(); toast("Comment removed.", undoAction); }
+    if (!t.value.trim()){
+      bank.comments = bank.comments.filter(x => x !== c); save(true); toast("Comment removed.", undoAction);
+      // only this box changes, once the click has landed, so the next cell keeps the cursor
+      setTimeout(() => { if (t.isConnected) t.parentNode.children.length > 1 ? t.remove() : t.replaceWith(newBox(p, c.criterion, c.strand, c.level, yearOf(p))); });
+    }
     if (pendingReload) setTimeout(refresh);   // once the click has landed: going straight to another cell keeps it
   });
   return t;
@@ -311,7 +316,8 @@ function removeCriterion(p, cr){
   change(() => { RT.removeCriterion(bank, p, cr); crit = null; });
   toast(`Removed ${FB.critShort(cr)}${n ? " and its " + plural(n, "comment") : ""}.`, undoAction);
 }
-function deleteTask(p){
+async function deleteTask(p){
+  await RT.keepCopy(bank, "delete");   // for Setup → Earlier Copies
   const n = bank.comments.filter(c => c.programme === p.name).length;
   change(() => {
     const gone = new Set(bank.comments.filter(c => c.programme === p.name).map(c => c.id));

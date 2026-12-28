@@ -89,7 +89,7 @@ function ago(t){
   const hr = Math.round(m / 60); if (hr < 24) return `${hr} h ago`;
   return new Date(t).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"});
 }
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };   // the teacher's own date, not UTC
 
 /* ---------- the bank ---------- */
 function cleanProgramme(p){
@@ -350,7 +350,7 @@ function card(c, inFav, above, below){
       h("button", {class: "icon", title: "Edit", "aria-label": "Edit comment", onclick: e => { e.stopPropagation(); openEdit(c); }}, "✎"),
       h("button", {class: "icon", title: "Copy", "aria-label": "Copy comment", onclick: e => { e.stopPropagation(); copy(c.replace, "Copied."); }}, "⧉")));
   el.addEventListener("click", () => insert(c.replace));
-  el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === el){ e.preventDefault(); insert(c.replace); } });
+  el.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target === el){ e.preventDefault(); insert(c.replace); } });
   if (!searchingNow()) dragCard(el, c, inFav);
   return el;
 }
@@ -515,22 +515,23 @@ function openEdit(c, presetProg, preset){
   const gridRow = h("div", {class: "two"}, field("Strand (optional)", strand), field("Level (optional)", level));
   const yearRow = field("Year", year, "“Both” shows it in every year.");
   const note = h("p", {class: "hint"}, "With a strand and level it also appears in the Rubrics grid.");
+  // what has been chosen so far: changing one menu keeps the others wherever the new group or criterion has them too
+  const want = {crit: cur.criterion, strand: cur.strand, level: cur.level, year: isNew ? yearFor(progByName(cur.programme)) : cur.year || ""};
   const fill = () => {
     const p = progByName(prog.value);
-    crit.replaceChildren(opt("", "(none)"), ...p.criteria.map(x => opt(x, x, x === (crit.value || cur.criterion))));
+    crit.replaceChildren(opt("", "(none)"), ...p.criteria.map(x => opt(x, x, x === want.crit)));
     const ss = FB.strands(p, crit.value), ls = FB.levels(p, crit.value);
     gridRow.hidden = note.hidden = !(ss.length && ls.length);
-    strand.replaceChildren(opt("", "(none)"), ...ss.map(s => opt(s, FB.rowLabel(crit.value, s), s === cur.strand)));
-    level.replaceChildren(opt("", "(none)"), ...ls.map(l => opt(l, l, l === cur.level)));
+    strand.replaceChildren(opt("", "(none)"), ...ss.map(s => opt(s, FB.rowLabel(crit.value, s), s === want.strand)));
+    level.replaceChildren(opt("", "(none)"), ...ls.map(l => opt(l, l, l === want.level)));
     const ys = FB.years(p);
     yearRow.hidden = !ys.length;
-    const wantYear = isNew ? yearFor(p) : (cur.year || "");
-    year.replaceChildren(opt("", "Both"), ...ys.map(y => opt(y, y, y === wantYear)));
+    year.replaceChildren(opt("", "Both"), ...ys.map(y => opt(y, y, y === want.year)));
   };
-  crit.value = cur.criterion;
-  fill(); crit.value = progByName(prog.value).criteria.includes(cur.criterion) ? cur.criterion : ""; fill();
-  prog.addEventListener("change", () => { crit.value = ""; fill(); });
-  crit.addEventListener("change", fill);
+  fill();
+  prog.addEventListener("change", () => { if (isNew) want.year = yearFor(progByName(prog.value)); fill(); });
+  crit.addEventListener("change", () => { want.crit = crit.value; fill(); });
+  for (const [k, menu] of Object.entries({strand, level, year})) menu.addEventListener("change", () => { want[k] = menu.value; });
   const buttons = [isNew ? null : h("button", {class: "btn danger", type: "submit", value: "delete"}, "Delete"),
     h("span", {class: "grow"}), btn("Cancel", "cancel"), btn(isNew ? "Add Comment" : "Save", "ok", "primary")];
   openDialog(isNew ? "New Comment" : "Edit Comment",
@@ -609,7 +610,7 @@ function openGroup(p){
         if (old in years){ years = Object.assign({}, years, {[n]: years[old]}); delete years[old]; }
         await chrome.storage.local.set({collapsed, years});
       }
-      await save(); render(); toast("Group saved.");
+      await save(); render(); toast("Group saved.", {label: "Undo", run: undoLast});
     });
 }
 function groupMenu(e, p){
@@ -677,6 +678,7 @@ async function insert(text, okMsg, undo){   // true: inserted; "copied": could n
 let toastTimer;
 function toast(msg, action, warn){
   const t = $("#toast"); t.replaceChildren(h("span", null, msg));
+  RT.onTop(t);
   const actions = [action || []].flat();   // one button or several
   for (const a of actions) t.append(h("button", {onclick: () => { t.classList.remove("show"); a.run(); }}, a.label));
   t.classList.toggle("warn", !!warn); t.classList.add("show");
@@ -859,7 +861,7 @@ function renderTray(){
     fbOpen ? list : null,
     h("div", {class: "t-btns"},
       h("button", {class: "btn clear", disabled: !n, title: "Turn off every selected comment", onclick: clearRubric}, "✕ Clear"),
-      h("label", {class: "autoclear", title: "After Copy, turn off every selected comment so the next student starts fresh"},
+      h("label", {class: "autoclear", title: "After Copy or Insert, turn off every selected comment so the next student starts fresh"},
         h("input", {type: "checkbox", role: "switch", checked: !!prefs.autoClear, onchange: async e => { prefs = Object.assign({}, prefs, {autoClear: e.target.checked}); await chrome.storage.local.set({prefs}); }}),
         h("span", null, "Auto-Clear")),
       h("button", {class: "btn", disabled: !n, onclick: copyRubric}, "Copy"),
@@ -936,7 +938,8 @@ async function insertRubric(){
  * ================================================================== */
 const newSeed = () => !!(seed && bank && seed.id !== seedId);
 function renderSetup(){
-  const box = $("#setup"); box.replaceChildren();
+  const box = $("#setup"), typed = $("#setup input.field"), typing = !!typed && typed === document.activeElement;   // a half-typed web address stays
+  box.replaceChildren();
   const card2 = (title, ...kids) => h("div", {class: "scard"}, h("h4", null, title), ...kids);
   if (newSeed()){
     box.append(h("div", {class: "scard notice"}, h("h4", null, seed.builtIn ? "📬 A Newer Comment Bank Came With This Version" : "📬 A Bank Came With This Download"),
@@ -967,6 +970,7 @@ function renderSetup(){
     h("input", {type: "checkbox", role: "switch", checked: !!prefs[key], onchange: async e => { prefs = Object.assign({}, prefs, {[key]: e.target.checked}); await chrome.storage.local.set({prefs}); }}));
   const siteInput = h("input", {class: "field", type: "text", placeholder: "school.example.com", "aria-label": "Web address of a site to allow", spellcheck: "false",
     onkeydown: e => { if (e.key === "Enter"){ e.preventDefault(); allowSite(siteInput.value); } }});
+  if (typed) siteInput.value = typed.value;
   box.append(card2("⚙︎ Settings",
     h("div", {class: "tg"}, h("span", null, "Text Size"),
       h("div", {class: "yr", role: "group", "aria-label": "Text Size"}, TEXT_SIZES.map(([k, label]) =>
@@ -990,6 +994,7 @@ function renderSetup(){
   box.append(h("p", {class: "credit"}, `MVP Feedback ${VERSION} · Made by `,
     h("a", {href: "https://mvpoirier.github.io/", target: "_blank", rel: "noopener"}, "Mike Poirier"), h("br"),
     h("span", {class: "muted"}, "Your comments stay in Chrome on this computer. Nothing is uploaded.")));
+  if (typing) siteInput.focus({preventScroll: true});
 }
 
 /* ---------- what's new ---------- */
@@ -1031,6 +1036,12 @@ function metaKey(trigger, text){
   return trigger + "#" + h1.toString(36);
 }
 const indent = (s, pad) => s.replace(/\n$/, "").split("\n").map(l => l ? pad + l : l).join("\n") + "\n";
+// Some invisible characters (from pasted text) end a line in YAML and would cut a # line short, so Espanso couldn't read the file.
+const LINE_BREAKERS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/g;
+const noteText = t => t.replace(LINE_BREAKERS, " ");   // for headings and tags, which only people read
+const oneLine = json => json.replace(LINE_BREAKERS, ch => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
+// The same shortcut and wording can sit in two groups: the second gets "~2" on its key, in file order, so each keeps its own place.
+function keyCounter(){ const n = new Map(); return k => { const i = (n.get(k) || 0) + 1; n.set(k, i); return i === 1 ? k : k + "~" + i; }; }
 // Same layout as the web app's Export for Espanso, so either one can read the other's file.
 function toEspansoYaml(){
   const used = new Set(bank.comments.flatMap(c => c.triggers));
@@ -1040,27 +1051,30 @@ function toEspansoYaml(){
     c.triggers = ["\\mvp" + n]; used.add("\\mvp" + n); changed = true;
   }
   const dumpOpts = {lineWidth: -1, noRefs: true, quotingType: '"'};
-  const items = {};
-  for (const c of bank.comments) items[metaKey(c.triggers[0], c.replace)] = {p: c.programme || undefined, c: c.criterion || undefined,
-    t: c.tags.length ? c.tags : undefined, s: c.strand || undefined, l: c.level || undefined, y: c.year || undefined, f: c.fav ? 1 : undefined};
-  let out = "# Espanso comment bank, exported from MVP Feedback (https://mvpoirier.github.io/).\n";
-  out += "# Lines starting with # are notes and are ignored by Espanso.\n";
-  out += META_PREFIX + JSON.stringify({v: 1, programmes: bank.programmes, items}) + "\n\nmatches:\n";
+  const items = {}, nthKey = keyCounter();
+  let out = "";
   for (const p of bank.programmes) for (const cr of ["", ...p.criteria]){
     const these = bank.comments.filter(c => c.programme === p.name && c.criterion === cr);
     if (!these.length) continue;
-    out += `\n  # ==== ${p.name} · ${cr || "(no criterion)"} ====\n`;
+    out += `\n  # ==== ${noteText(p.name + " · " + (cr || "(no criterion)"))} ====\n`;
     for (const c of these){
+      items[nthKey(metaKey(c.triggers[0], c.replace))] = {p: c.programme || undefined, c: c.criterion || undefined,
+        t: c.tags.length ? c.tags : undefined, s: c.strand || undefined, l: c.level || undefined, y: c.year || undefined, f: c.fav ? 1 : undefined};
       const m = {};
       if (c.triggers.length === 1) m.trigger = c.triggers[0]; else m.triggers = c.triggers;
       m.replace = c.replace;
       if (c.label) m.label = c.label;
       Object.assign(m, c.extra || {});
-      if (c.tags.length) out += `  # tags: ${c.tags.join(", ")}\n`;
-      out += indent(jsyaml.dump([m], dumpOpts), "  ");
+      if (c.tags.length) out += `  # tags: ${noteText(c.tags.join(", "))}\n`;
+      // text ending in blank lines is written in quotes: as a block, the empty line before the next heading would join it
+      const blankEnd = /(\\n\\n|"\\n)"/.test(JSON.stringify(m));
+      out += indent(jsyaml.dump([m], blankEnd ? Object.assign({forceQuotes: true}, dumpOpts) : dumpOpts), "  ");
     }
   }
-  return {out, changed};
+  const head = "# Espanso comment bank, exported from MVP Feedback (https://mvpoirier.github.io/).\n" +
+    "# Lines starting with # are notes and are ignored by Espanso.\n" +
+    META_PREFIX + oneLine(JSON.stringify({v: 1, programmes: bank.programmes, items})) + "\n\nmatches:\n";
+  return {out: head + out, changed};
 }
 async function exportYaml(){
   const {out, changed} = toEspansoYaml();
@@ -1078,14 +1092,15 @@ function parseEspanso(text, fileName){
   for (const line of text.split(/\r?\n/)){
     if (line.startsWith(META_PREFIX)){ try { meta = JSON.parse(line.slice(META_PREFIX.length)); } catch(e){} break; }
   }
-  const headings = findHeadings(text);
+  const headings = findHeadings(text), nthKey = keyCounter();
   const comments = doc.matches.filter(m => m && typeof m === "object").map((m, i) => {
     const triggers = Array.isArray(m.triggers) ? m.triggers.map(String) : (m.trigger != null ? [String(m.trigger)] : []);
     const extra = {};
     for (const [k, v] of Object.entries(m)) if (!["trigger", "triggers", "replace", "label"].includes(k)) extra[k] = v;
     const c = {triggers, replace: m.replace != null ? String(m.replace) : "", label: m.label != null ? String(m.label) : "",
       programme: "", criterion: "", heading: headings[i] || "", tags: [], extra};
-    const mm = meta && meta.items && (meta.items[metaKey(triggers[0] || "", c.replace)] || meta.items[triggers[0] || ""]);
+    const key = metaKey(triggers[0] || "", c.replace), nth = nthKey(key);
+    const mm = meta && meta.items && (meta.items[nth] || meta.items[key] || meta.items[triggers[0] || ""]);
     if (mm){ c.programme = mm.p || ""; c.criterion = mm.c || ""; c.tags = Array.isArray(mm.t) ? mm.t : [];
       if (mm.s) c.strand = String(mm.s); if (mm.l) c.level = String(mm.l); if (mm.y) c.year = String(mm.y); if (mm.f) c.fav = true; }
     return c;
@@ -1151,6 +1166,29 @@ async function importShared(d){
   await save(); showTab("rubrics");
   toast(`Added the task rubric “${p.name}”${RT.classOf(p) ? " to " + RT.classOf(p) : ""}.`, {label: "Undo", run: undoLast});
 }
+// One criterion of a rubric that is in both banks. Your own rows and columns stay as they are; a criterion you don't have brings its own.
+// In a task rubric, a row or column you don't have is added if a new comment needs it, so nothing is merged where it can't be seen.
+function mergeGrid(lp, ip, cr, wanted){
+  const rows = FB.strands(ip, cr), cols = FB.levels(ip, cr);
+  if (!rows.length || !cols.length) return;
+  const setCols = list => { lp.critLevels = Object.assign({}, lp.critLevels || {}, {[cr]: list}); };
+  if (!FB.strands(lp, cr).length){ lp.strands[cr] = [...rows]; setCols([...cols]); return; }
+  if (!lp.task) return;
+  const mine = wanted.filter(c => c.programme === ip.name && c.criterion === cr && FB.isGridComment(c, ip));
+  const fit = (have, order, used) => {   // each missing name goes in after its old neighbour
+    const out = [...have];
+    order.forEach((x, i) => {
+      if (out.includes(x) || !used.has(x)) return;
+      let at = 0;
+      for (let j = i - 1; j >= 0 && !at; j--) at = out.indexOf(order[j]) + 1;
+      out.splice(at, 0, x);
+    });
+    return out;
+  };
+  lp.strands[cr] = fit(FB.strands(lp, cr), rows, new Set(mine.map(c => c.strand)));
+  const had = FB.levels(lp, cr), now = fit(had, cols, new Set(mine.map(c => c.level)));
+  if (now.length !== had.length) setCols(now);
+}
 async function mergeIn(incoming){
   remember();
   const inc = normalise(incoming);
@@ -1180,10 +1218,11 @@ async function mergeIn(incoming){
     if (!lp && !ip.task && inc.comments.some(c => c.programme === ip.name) && !wanted.some(c => c.programme === ip.name)) continue;
     if (!lp){ bank.programmes.push(ip); continue; }
     for (const cr of ip.criteria) if (!lp.criteria.includes(cr)) lp.criteria.push(cr);
-    if (!FB.hasGrid(lp) && FB.hasGrid(ip)){ lp.levels = ip.levels; lp.strands = ip.strands; }
-    else if (FB.hasGrid(lp) && ip.strands) for (const [k, v] of Object.entries(ip.strands)) if (!lp.strands[k]) lp.strands[k] = v;
+    if (!FB.hasGrid(lp) && FB.hasGrid(ip)){
+      lp.levels = ip.levels; lp.strands = ip.strands;
+      if (ip.critLevels) lp.critLevels = Object.assign({}, ip.critLevels, lp.critLevels || {});
+    } else if (FB.hasGrid(lp)) for (const cr of ip.criteria) mergeGrid(lp, ip, cr, wanted);
     if (!FB.years(lp).length && FB.years(ip).length) lp.years = ip.years;
-    if (ip.critLevels) lp.critLevels = Object.assign({}, ip.critLevels, lp.critLevels || {});
     if (lp.task && ip.task && !lp.task.class && ip.task.class) lp.task.class = ip.task.class;
   }
   for (const c of wanted){ c.id = uid(); bank.comments.push(c); }
@@ -1273,11 +1312,14 @@ function sitePattern(input){
 async function allowSite(value){
   const pattern = sitePattern(value);
   if (!pattern){ toast("Type a web address, such as school.example.com.", null, true); return; }
-  if (DEFAULT_SITES.some(s => s.pattern === pattern) || extraSites.includes(pattern)){ toast("That site is already allowed."); return; }
+  const host = new URL(pattern.slice(0, -1)).hostname;
+  const builtIn = DEFAULT_SITES.some(s => { const d = s.pattern.slice(8, -2); return d.startsWith("*.") ? host === d.slice(2) || host.endsWith(d.slice(1)) : host === d; });
+  if (builtIn || extraSites.includes(pattern)){ toast("That site is already allowed."); return; }
   const ok = await chrome.permissions.request({origins: [pattern]}).catch(() => false);
   if (!ok){ toast("Not allowed. Insert will copy instead on that site.", null, true); return; }
   extraSites = [...extraSites, pattern];
   await chrome.storage.local.set({extraSites});
+  const typed = $("#setup input.field"); if (typed) typed.value = "";
   toast("Allowed. Reload that page once, then Insert works there.");
   render();
 }
@@ -1749,7 +1791,7 @@ $("#addBtn").addEventListener("click", e => { e.stopPropagation(); const m = $("
 $("#addComment").addEventListener("click", () => { closeMenus(); openEdit(null); });
 $("#addGroup").addEventListener("click", () => { closeMenus(); if (!bank) bank = normalise({}); openGroup(null); });
 $("#file").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importFile(f); });
-setInterval(() => { if (tab === "setup" && !document.querySelector("dialog[open]")) renderSetup(); }, 60000);
+setInterval(() => { if (tab === "setup" && !document.querySelector("dialog[open]") && !$("#setup").contains(document.activeElement)) renderSetup(); }, 60000);
 
 (async () => {
   await loadState();

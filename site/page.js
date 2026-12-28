@@ -14,7 +14,7 @@
     md.split('\n').forEach(function (line) {
       var h = /^## ([0-9.]+) \((\d{4}-\d{2}-\d{2})\)/.exec(line);
       if (h) { cur = { v: h[1], date: h[2], notes: [] }; versions.push(cur); return; }
-      if (cur && /^- /.test(line)) cur.notes.push(line.slice(2).trim());
+      if (cur && /^- /.test(line)) cur.notes.push(line.slice(2).replace(/\*\*|`/g, '').trim());   // shown as plain text
     });
     if (!versions.length) return;
     var latest = versions[0];
