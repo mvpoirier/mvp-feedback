@@ -1,7 +1,7 @@
 # Report 08: Release Check of 1.5.1 to 1.6.0
 
 - **Brief:** none. A check of today's releases, asked for in Mike's Workflow HQ project (29 Dec 2026).
-- **Model:** Claude Opus 5.6 · **Effort:** not shown in the session · **Date:** 2026-12-29
+- **Model:** Claude Opus 5.6 · **Effort:** medium · **Date:** 2026-12-29
 - **Version reviewed:** `main` at 1.6.0 (`4c02776`)
 - **Not independent:** Claude wrote this code.
 
