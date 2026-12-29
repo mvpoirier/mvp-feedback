@@ -381,7 +381,10 @@ async function run(name) {
       const page = await ctx.newPage(); if (size) await page.setViewportSize(size);
       page.on('pageerror', x => out.push([false, 'page error: ' + x.message]));
       await page.addInitScript(m => Object.defineProperty(navigator, 'platform', { get: () => m ? 'MacIntel' : 'Win32' }), !!mac);
-      await page.goto(`chrome-extension://${id}/${url}`); await page.waitForTimeout(600); return page;
+      await page.goto(`chrome-extension://${id}/${url}`);
+      // start-up can be slow on a busy machine: wait until it has finished, then a moment for the first drawing
+      await page.waitForFunction(() => typeof ready === 'boolean' ? ready : !!bank && !!document.querySelector('.side'), null, { timeout: 15000 });
+      await page.waitForTimeout(300); return page;
     };
     await groups[name]({ ctx, ok: (label, good, info) => out.push([!!good, label, info]), panel: mac => open('sidepanel.html', null, mac),
       editor: rubric => open('editor.html#' + encodeURIComponent(rubric), { width: 1280, height: 800 }) });
