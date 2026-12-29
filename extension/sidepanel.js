@@ -296,7 +296,8 @@ function renderList(){
   for (const p of bank.programmes){
     if (p.task && !prefs.gridInComments) continue;   // task rubrics live in the Rubrics tab
     const yr = yearFor(p);
-    const items = bank.comments.filter(c => c.programme === p.name && (searching || FB.yearOK(c, yr)) && shownInComments(c, p) && matchesSearch(c));   // a search covers every year
+    const found = bank.comments.filter(c => c.programme === p.name && (searching || FB.yearOK(c, yr)) && shownInComments(c, p) && matchesSearch(c));   // a search covers every year
+    const items = searching ? thisYearFirst(p, found) : found;
     if (searching && !items.length) continue;
     any = any || items.length > 0;
     if (!searching && !bank.comments.some(c => c.programme === p.name)){ empties.push(p); continue; }
@@ -313,12 +314,10 @@ function renderList(){
 }
 
 // Rubric grid comments (a strand and a level) live in the Rubrics tab, unless Setup says to show them here too.
+const thisYearFirst = (p, list) => { const yr = yearFor(p); return [...list.filter(c => FB.yearOK(c, yr)), ...list.filter(c => !FB.yearOK(c, yr))]; };
 // Comments that match the search but only show in the Rubrics tab, in group order. Every year is searched; the year that is switched on comes first.
 function rubricHits(){
-  return bank.programmes.flatMap(p => {
-    const all = bank.comments.filter(c => c.programme === p.name && (p.task ? !prefs.gridInComments : !shownInComments(c, p)) && matchesSearch(c)), here = c => FB.yearOK(c, yearFor(p));
-    return [...all.filter(here), ...all.filter(c => !here(c))];
-  });
+  return bank.programmes.flatMap(p => thisYearFirst(p, bank.comments.filter(c => c.programme === p.name && (p.task ? !prefs.gridInComments : !shownInComments(c, p)) && matchesSearch(c))));
 }
 // How many comments match in the Comments tab (a favourite that is also in its group counts once).
 function commentHits(favs){
@@ -331,13 +330,13 @@ function shownInComments(c, p){ return prefs.gridInComments || !FB.isGridComment
 function groupBox({key, title, p, items, searching}){
   const fav = key === FAV, open = searching || isOpen(key);
   const total = fav ? bank.favOrder.length : bank.comments.filter(c => c.programme === key && (searching || FB.yearOK(c, yearFor(p))) && shownInComments(c, p)).length;
-  const inRubrics = fav ? 0 : bank.comments.filter(c => c.programme === key && FB.yearOK(c, yearFor(p)) && !shownInComments(c, p)).length;
+  const inRubrics = fav || searching ? 0 : bank.comments.filter(c => c.programme === key && FB.yearOK(c, yearFor(p)) && !shownInComments(c, p)).length;
   const head = h("div", {class: "gh" + (fav ? " fav" : ""), "data-group": key},
     fav ? null : h("span", {class: "grip", title: "Drag to move this group", "aria-hidden": "true"}, "⋮⋮"),
     h("button", {class: "caret", "aria-expanded": String(open), onclick: () => toggleGroup(key)}, h("span", null, open ? "▾" : "▸"),
       h("span", {class: "gt"}, title), h("span", {class: "n", title: inRubrics ? `${plural(inRubrics, "rubric comment")} in this group ${inRubrics === 1 ? "is" : "are"} picked from the Rubrics tab. Setup can show them here too.` : null},
         (searching ? `${items.length} of ${plural(total, "comment")}` : plural(total, "comment")) + (inRubrics ? ` · ${inRubrics} in Rubrics` : ""))),
-    p && FB.years(p).length && open ? yearSwitch(p) : null,
+    p && FB.years(p).length && open && !searching ? yearSwitch(p) : null,
     fav ? h("span", {class: "pin muted"}, "pinned") :
       h("button", {class: "icon", title: "Rename, edit or delete this group", "aria-label": "Group options", onclick: e => groupMenu(e, p)}, "⋯"));
   const box = h("div", {class: "gbox"}, head);
@@ -861,8 +860,9 @@ function pickGroups(){
 }
 // "Criterion B (Inquiring and designing)"; the rubric's name comes first when comments from several rubrics are picked
 function groupTitle(g, groups){
-  const m = /^\s*(?:criterion\s+)?([A-Z])\s*[:.)\-–]\s*(.+)$/i.exec(g.crit);
-  return (groups.some(x => x.prog !== g.prog) ? g.prog + " · " : "") + (m ? `Criterion ${m[1].toUpperCase()} (${m[2].trim()})` : g.crit);
+  // a letter on its own, or a letter, a mark and a name; not a word such as "X-ray skills"
+  const m = /^\s*(?:criterion\s+)?([A-Z])(?:\s*(?:[:)]|\.(?=\s)|[-–](?=\s))\s*(.*))?$/i.exec(g.crit);
+  return (groups.some(x => x.prog !== g.prog) ? g.prog + " · " : "") + (m ? `Criterion ${m[1].toUpperCase()}` + (m[2] && m[2].trim() ? ` (${m[2].trim()})` : "") : g.crit);
 }
 // a blank line between strand comments, and each criterion's heading right above its first one if that switch is on
 function rubricText(){
@@ -898,6 +898,10 @@ function renderTray(){
         }}, "✕")));
     }
   }
+  // at the end of the list, so a short panel keeps its room for the comments
+  if (n) list.append(h("label", {class: "autoclear crit-lines", title: "Copy and Insert put the criterion's name above its comments"},
+    h("input", {type: "checkbox", role: "switch", checked: !!prefs.critLines, onchange: e => setPref("critLines", e.target.checked)}),
+    h("span", null, "Start Each Criterion With a Heading")));
   const hints = groups.map(g => { const p = progByName(g.prog), x = p ? suggestedLevel(p, g.items) : ""; return x ? (groups.length > 1 ? FB.critShort(g.crit) + " about " : "about ") + x : ""; }).filter(Boolean);
   if (!n) fbOpen = false;
   tray.classList.toggle("open", fbOpen);
@@ -908,9 +912,6 @@ function renderTray(){
       h("span", {class: "c"}, n ? plural(n, "comment") + (fbOpen ? " · tap to fold" : " · " + chosen.map(c => FB.rowLabel(c.criterion, c.strand)).join(" ")) : "Tap a level to add its comment"),
       hints.length ? h("span", {class: "fb-mark", title: "A best-fit hint from the average of the strand levels you picked. You decide the mark."}, hints.join(" · ")) : null),
     fbOpen ? list : null,
-    fbOpen ? h("label", {class: "autoclear crit-lines", title: "Copy and Insert put the criterion's name above its comments"},
-      h("input", {type: "checkbox", role: "switch", checked: !!prefs.critLines, onchange: e => setPref("critLines", e.target.checked)}),
-      h("span", null, "Start Each Criterion With a Heading")) : null,
     h("div", {class: "t-btns"},
       h("button", {class: "btn clear", disabled: !n, title: "Turn off every selected comment", onclick: clearRubric}, "✕ Clear"),
       h("label", {class: "autoclear", title: "After Copy or Insert, turn off every selected comment so the next student starts fresh"},

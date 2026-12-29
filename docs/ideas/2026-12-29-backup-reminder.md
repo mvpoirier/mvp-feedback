@@ -1,5 +1,5 @@
 # Idea: Backup Reminder
-Status: Accepted (1.7.0)
+Status: Built (1.7.0)
 From: Claude · Date: 2026-12-29
 Area: Data safety
 

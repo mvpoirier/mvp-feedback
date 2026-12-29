@@ -181,7 +181,8 @@ function firstEmpty(){ const t = $(".grid textarea.empty"); if (t){ t.scrollInto
 // A cell was filled or emptied: only the counts change, so the cell being typed in keeps the cursor.
 function countCells(){
   const p = prog(), tabs = $(".ctabs"); if (!p || !tabs) return;
-  tabs.replaceWith(critTabs(p, p.criteria.filter(cr => FB.strands(p, cr).length || FB.levels(p, cr).length), yearOf(p)));
+  const at = [...tabs.children].indexOf(document.activeElement), fresh = critTabs(p, p.criteria.filter(cr => FB.strands(p, cr).length || FB.levels(p, cr).length), yearOf(p));
+  tabs.replaceWith(fresh); if (at >= 0) fresh.children[at].focus();
   const b = $(".gap-btn"); if (b) b.hidden = !emptyCells(p, crit, yearOf(p));
 }
 
@@ -210,6 +211,14 @@ function grid(p, cr, yr){
 }
 function grow(t){ t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
 function growAll(){ for (const t of document.querySelectorAll(".grid textarea")) grow(t); }
+// Run fn once a click that is under way has landed: changing the page between press and release would lose the click.
+let pressed = false;
+for (const [type, on] of [["pointerdown", true], ["pointerup", false], ["pointercancel", false], ["dragend", false]]) window.addEventListener(type, () => { pressed = on; }, true);
+function afterClick(fn){
+  if (!pressed) return void setTimeout(fn);
+  const go = () => { for (const type of ["pointerup", "pointercancel", "dragend"]) window.removeEventListener(type, go, true); setTimeout(fn); };
+  for (const type of ["pointerup", "pointercancel", "dragend"]) window.addEventListener(type, go, true);
+}
 let growing = 0;   // a new window width wraps the comments differently, so every cell is measured again
 window.addEventListener("resize", () => { cancelAnimationFrame(growing); growing = requestAnimationFrame(growAll); });
 // Setup → Text Size applies here too
@@ -229,9 +238,9 @@ function commentBox(p, c){
     if (!t.value.trim()){
       bank.comments = bank.comments.filter(x => x !== c); save(true); toast("Comment removed.", undoAction);
       // only this box changes, once the click has landed, so the next cell keeps the cursor
-      setTimeout(() => { if (t.isConnected) t.parentNode.children.length > 1 ? t.remove() : t.replaceWith(newBox(p, c.criterion, c.strand, c.level, yearOf(p))); countCells(); });
+      afterClick(() => { if (t.isConnected) t.parentNode.children.length > 1 ? t.remove() : t.replaceWith(newBox(p, c.criterion, c.strand, c.level, yearOf(p))); countCells(); });
     }
-    if (pendingReload) setTimeout(refresh);   // once the click has landed: going straight to another cell keeps it
+    if (pendingReload) afterClick(refresh);   // once the click has landed: going straight to another cell keeps it
   });
   return t;
 }
@@ -250,8 +259,8 @@ function newBox(p, cr, s, l, yr){
     if (isNew){ isNew = false; countCells(); }
   });
   t.addEventListener("blur", () => {
-    if (c && !t.value.trim()){ bank.comments = bank.comments.filter(x => x !== c); c = null; t.classList.add("empty"); save(true); setTimeout(countCells); }
-    if (pendingReload) setTimeout(refresh);   // once the click has landed: going straight to another cell keeps it
+    if (c && !t.value.trim()){ bank.comments = bank.comments.filter(x => x !== c); c = null; t.classList.add("empty"); save(true); afterClick(countCells); }
+    if (pendingReload) afterClick(refresh);   // once the click has landed: going straight to another cell keeps it
   });
   return t;
 }

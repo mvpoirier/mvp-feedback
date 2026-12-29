@@ -12,6 +12,13 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
 - New: **Backup Reminder**. When your last backup is more than two weeks old and your bank has changed since, a **Time for a Backup** card shows at the top of Setup, with a dot on the Setup tab. It says how long ago the backup was and how many comments you added or changed. **Export Backup Now** saves one; **Remind Me in a Week** hides the card for seven days.
 - Choose Weekly, Every 2 Weeks or Never under Setup → Settings → Backup Reminder. A new install is never asked.
 
+## 1.6.1 (2026-12-29)
+
+- Fixed: in the Rubric Editor, clicking a criterion, + Add Criterion or Remove straight after emptying a cell did nothing. The click now works the first time.
+- Fixed: on a short or narrow panel, the heading switch left little room for the Feedback list and its label was cut off. It now sits at the end of the list.
+- Fixed: a criterion named only with a letter, such as “B”, gets the heading “Criterion B”, and one such as “X-ray skills” keeps its own name.
+- Fixed: with rubric comments shown in Comments, a search now lists the year you have on first there too.
+
 ## 1.6.0 (2026-12-29)
 
 - New: Start Each Criterion With a Heading. Open the Feedback list in Rubrics (or go to Setup) and turn it on, and Copy and Insert put a line such as “Criterion B (Inquiring and designing)” above each criterion's comments. It starts off.
