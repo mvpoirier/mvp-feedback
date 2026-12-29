@@ -239,12 +239,15 @@ function backupDue(){
   if (!days || !bank || !bank.comments.length) return null;
   const now = Date.now(), from = exportedAt || backupSince;
   if (!from || now < backupSnooze || now - from < days * DAY || bank.updatedAt <= from) return null;
-  let added = 0, changed = 0;
-  if (exportedAt && backupMark) for (const c of bank.comments){
-    const was = backupMark[c.id];
-    if (was === undefined) added++; else if (was !== hashText(c.replace)) changed++;
+  let added = 0, changed = 0, removed = 0;
+  if (exportedAt && backupMark){
+    for (const c of bank.comments){
+      const was = backupMark[c.id];
+      if (was === undefined) added++; else if (was !== hashText(c.replace)) changed++;
+    }
+    removed = Object.keys(backupMark).length - (bank.comments.length - added);
   }
-  return {days: Math.floor((now - from) / DAY), never: !exportedAt, added, changed};
+  return {days: Math.floor((now - from) / DAY), never: !exportedAt, added, changed, removed};
 }
 function render(){
   const n = rubricPicks().length;
@@ -999,7 +1002,8 @@ function renderSetup(){
   }
   const due = backupDue();
   if (due){
-    const since = [due.added ? "added " + plural(due.added, "comment") : "", due.changed ? "changed " + due.changed : ""].filter(Boolean).join(" and ");
+    const parts = [[due.added, "added"], [due.changed, "changed"], [due.removed, "removed"]].filter(x => x[0] > 0).map((x, i) => x[1] + " " + (i ? x[0] : plural(x[0], "comment")));
+    const since = parts.length > 2 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts.join(" and ");
     box.append(h("div", {class: "scard due"}, h("h4", null, "⏰ Time for a Backup"),
       h("p", null, ...(due.never ? ["You have not exported a backup yet."] : ["Your last backup was ", h("b", null, plural(due.days, "day") + " ago"), "." + (since ? ` Since then you ${since}.` : "")])),
       h("p", {class: "hint"}, "A backup is the only copy outside Chrome. It takes one click and saves to your Downloads folder."),
@@ -1035,7 +1039,7 @@ function renderSetup(){
         h("button", {class: prefs.textSize === k ? "on" : "", "aria-pressed": String(prefs.textSize === k),
           onclick: async () => { prefs = Object.assign({}, prefs, {textSize: k}); applyTextSize(); await chrome.storage.local.set({prefs}); renderSetup(); }}, label)))),
     tg("critLines", "Start each criterion with a heading when you Copy or Insert a rubric"),
-    h("div", {class: "tg"}, h("span", null, "Backup Reminder"),
+    h("div", {class: "tg wrap"}, h("span", null, "Backup Reminder"),
       h("div", {class: "yr", role: "group", "aria-label": "Backup Reminder"}, BACKUP_EVERY.map(([k, label]) =>
         h("button", {class: prefs.backupEvery === k ? "on" : "", "aria-pressed": String(prefs.backupEvery === k),
           onclick: async () => { await setPref("backupEvery", k); render(); }}, label)))),
@@ -1746,7 +1750,15 @@ async function loadState(keepBank){
 }
 chrome.storage.onChanged.addListener(async (ch, area) => {
   if (area !== "local" || !ready) return;   // start-up writes its own keys; reloading then would drop what it just added
-  if (Object.keys(ch).every(k => ["lastTab", "rubricState", "copies", "copyDay", "exportedAt", "backupMark", "backupSince", "backupSnooze"].includes(k))) return;   // nothing on show changed
+  // a backup exported, or the reminder put off, in another window
+  if (ch.exportedAt) exportedAt = ch.exportedAt.newValue || 0;
+  if (ch.backupMark) backupMark = ch.backupMark.newValue || null;
+  if (ch.backupSnooze) backupSnooze = ch.backupSnooze.newValue || 0;
+  if (ch.backupSince) backupSince = ch.backupSince.newValue || 0;
+  if (Object.keys(ch).every(k => ["lastTab", "rubricState", "copies", "copyDay", "exportedAt", "backupMark", "backupSince", "backupSnooze"].includes(k))){
+    if (ch.exportedAt || ch.backupSnooze){ showDot(); if (tab === "setup" && !document.querySelector("dialog[open]") && !$("#setup").contains(document.activeElement)) renderSetup(); }
+    return;   // nothing else on show changed
+  }
   // another MVP Feedback window changed something
   if (ch.bank && bank && base && !absorb(ch.bank.newValue) && Object.keys(ch).length === 1) return;   // our own save, or one already brought in
   if (document.querySelector("dialog[open]") || drag){ stale = true; return; }
