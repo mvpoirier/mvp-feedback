@@ -1,5 +1,5 @@
 # Idea: Show Empty Cells in a Rubric
-Status: Checked
+Status: Built (1.6.0)
 From: Claude · Date: 2026-12-28
 Area: Rubrics
 
@@ -16,4 +16,4 @@ A new task rubric can be checked before marking starts.
 Fits the rules. Small to medium: `render` and `grid` in `editor.js`. Suggestion: Later, unless Mike builds many task rubrics by hand.
 
 ## Decision
-(waiting for Mike)
+Mike chose "All four" (29 Dec 2026). Built in 1.6.0.

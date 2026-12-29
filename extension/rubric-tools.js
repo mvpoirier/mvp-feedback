@@ -41,6 +41,8 @@
   };
   RT.tasksIn = (bank, cls) => bank.programmes.filter(p => p.task && RT.classOf(p) === cls && FB.hasGrid(p));
   RT.library = bank => bank.programmes.filter(p => !p.task && FB.hasGrid(p));
+  // Mike Poirier's built-in task rubrics (task-rubrics.js). A copy made with Duplicate has no task id, so it counts as the teacher's own.
+  RT.isMVPTask = p => !!(p && p.task && p.task.id && Array.isArray(root.TASK_RUBRICS) && root.TASK_RUBRICS.some(t => t.id === p.task.id));
   RT.addClass = (bank, name) => {
     name = (name || "").trim(); if (!name) return "";
     bank.classes = RT.classes(bank);

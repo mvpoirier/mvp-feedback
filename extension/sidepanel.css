@@ -147,6 +147,7 @@ kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-bottom-width
 .glist li:last-child,.sites li:last-child{border-bottom:0}
 .sites li>.muted{white-space:nowrap;font-size:11.5px}
 .tg{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;font-size:12.5px;cursor:pointer}
+.crit-lines{margin:6px 2px}
 .tg input,.autoclear input{appearance:none;width:32px;height:18px;border-radius:9px;background:var(--line);position:relative;flex-shrink:0;cursor:pointer;transition:background .15s}
 .tg input::after,.autoclear input::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
 .tg input:checked,.autoclear input:checked{background:var(--accent)}
