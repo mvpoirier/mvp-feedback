@@ -1203,13 +1203,17 @@ async function mergeIn(incoming){
     }
   }
   const have = new Set(bank.comments.map(c => textKey(c.replace)));
+  // The file can hold the same wording in two places (two cells of a rubric, or two groups): each place comes across, once.
+  const placeKey = c => [c.programme, c.criterion, c.strand || "", c.level || "", c.year || "", textKey(c.replace)].join("\u0000");
+  const places = new Set();
   // Task rubrics often share wording (a duplicated task has the same text), so their comments are compared cell by cell, not across the whole bank.
   const inTask = c => { const p = inc.programmes.find(x => x.name === c.programme); return !!(p && p.task && FB.isGridComment(c, p)); };
   const cellKey = c => [c.programme, c.criterion, c.strand, c.level, textKey(c.replace)].join("\u0000");
   const cells = new Set(bank.comments.map(cellKey));
   const wanted = inc.comments.filter(c => {
     if (inTask(c)) return !cells.has(cellKey(c)) && cells.add(cellKey(c));
-    const k = textKey(c.replace); return !have.has(k) && have.add(k);
+    if (have.has(textKey(c.replace))) return false;
+    const k = placeKey(c); return !places.has(k) && places.add(k);
   });
   for (const c of inc.classes) if (!bank.classes.includes(c)) bank.classes.push(c);
   for (const ip of inc.programmes){
@@ -1236,11 +1240,13 @@ async function replaceWith(incoming, name){
   const starred = bank ? favList().map(c => textKey(c.replace)) : [];
   const next = normalise(Object.assign({}, incoming, {favOrder: incoming.favOrder || []}));
   for (const c of next.comments) if (starred.includes(textKey(c.replace))) c.fav = true;
-  const rank = c => { const i = starred.indexOf(textKey(c.replace)); return i < 0 ? 1e6 : i; };
+  // your stars first, in your order; then the file's own favourites in the order its backup kept them
+  const inFile = new Map(next.favOrder.map((id, i) => [id, i]));
+  const rank = c => { const i = starred.indexOf(textKey(c.replace)); return i >= 0 ? i : 1e6 + (inFile.has(c.id) ? inFile.get(c.id) : 1e6); };
   next.favOrder = [...next.comments.filter(c => c.fav)].sort((a, b) => rank(a) - rank(b)).map(c => c.id);
   next.source = "file"; next.name = name;
   bank = next; picks.clear();
-  await save(); await autoGrids(); render();
+  await save(); await autoGrids(); await fileY11Comments(true); render();
   toast(`Loaded ${plural(bank.comments.length, "comment")} from ${name}.`, undoSnap ? {label: "Undo", run: undoLast} : null);
 }
 function confirmReplace(incoming, what, go){
@@ -1264,7 +1270,7 @@ async function openCopies(){
       const c = copies[Number($("#dlgForm input[name=copy]:checked").value)];
       remember(); await RT.keepCopy(bank, "restore");
       bank = normalise(Object.assign({}, c.bank, {updatedAt: bank.updatedAt}));
-      await save(); render();
+      await save(); await fileY11Comments(true); render();
       toast(`Your bank is back to ${when(c.at)}.`, {label: "Undo", run: undoLast});
     });
 }
@@ -1576,10 +1582,11 @@ async function addBuiltInTasks(){
 
 // 1.2.7, once: versions 1.2.3 to 1.2.6 filed the built-in Y11 U2 comments under "Other" on a new install, leaving that rubric empty.
 // They move into their cells with any edits kept. A cell that already has a comment is left alone.
-async function fileY11Comments(){
+// again: a backup or earlier copy from those versions was just loaded, so its comments are filed too (an emptied rubric is left empty).
+async function fileY11Comments(again){
   if (!bank || !Array.isArray(window.TASK_RUBRICS)) return;
   const {y11Filed} = await chrome.storage.local.get("y11Filed");
-  if (y11Filed) return;
+  if (y11Filed && !again) return;
   const t = window.TASK_RUBRICS.find(x => x.id === "y11u2-physics-research");
   const p = t && bank.programmes.find(x => x.task && x.task.id === t.id);
   let changed = false;
@@ -1591,7 +1598,7 @@ async function fileY11Comments(){
       if (k && free(k)){ c.programme = p.name; c.criterion = t.criterion; c.strand = k.strand; c.level = k.level; changed = true; }
     }
     // the whole rubric is empty (Other was deleted): put the built-in comments back
-    if (!bank.comments.some(c => c.programme === p.name)){
+    if (!again && !bank.comments.some(c => c.programme === p.name)){
       for (const k of t.comments) if (free(k)){ bank.comments.push(cleanComment({triggers: [k.trigger], replace: k.text, programme: p.name, criterion: t.criterion, strand: k.strand, level: k.level})); changed = true; }
     }
     if (changed && !bank.comments.some(c => c.programme === "Other")) bank.programmes = bank.programmes.filter(x => x.name !== "Other" || x.criteria.length);
