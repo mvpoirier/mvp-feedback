@@ -46,6 +46,7 @@ Evidence or reasoning.
 
 | Idea | Area | From · Date | Status |
 |---|---|---|---|
+| [Backup Reminder](2026-12-29-backup-reminder.md) | Data safety | Claude · 2026-12-29 | Built (1.7.0) |
 | [Criterion Headings in the Feedback Text](2026-12-28-criterion-headings.md) | Rubrics | Claude · 2026-12-28 | Built (1.6.0) |
 | [Search by Shortcut and Across Years](2026-12-28-search-shortcuts-and-years.md) | Comments | Claude · 2026-12-28 | Built (1.6.0) |
 | [MVP Rubrics Group in the Rubric Editor](2026-12-28-mvp-rubrics-in-editor.md) | Rubrics | Claude · 2026-12-28 | Built (1.6.0) |

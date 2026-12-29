@@ -248,6 +248,47 @@ const groups = {
     ok('deleting a task in the editor keeps an earlier copy', await p.evaluate(async () => (await chrome.storage.local.get('copies')).copies.some(c => c.why === 'delete')), n);
   },
 
+  // The backup reminder in Setup
+  async reminder({ panel, ok }) {
+    let p = await panel();
+    const day = 86400000, card = () => p.locator('#setup .scard.due'), dot = () => p.evaluate(() => !document.querySelector('#setupDot').hidden);
+    await p.click('#tabSetup');
+    ok('a new install is not asked for a backup', await card().count() === 0 && !await dot());
+    // three weeks on, with changes and no backup yet
+    await p.evaluate(async d => { const { bank: b } = await chrome.storage.local.get('bank'); b.updatedAt = Date.now() - 22 * d; await chrome.storage.local.set({ bank: b, backupSince: Date.now() - 21 * d }); }, day);
+    await p.close(); p = await panel();
+    ok('still quiet while nothing has changed', !await dot());
+    await p.evaluate(async () => { bank.comments.push(cleanComment({ replace: 'NEW ONE', programme: 'General' })); await save(); render(); });
+    ok('a dot shows on Setup when a backup is due', await dot());
+    await p.click('#tabSetup');
+    ok('the card says there is no backup yet', /not exported a backup yet/.test(await card().innerText()));
+    await p.click('text=Remind Me in a Week');
+    ok('Remind Me in a Week hides it', await card().count() === 0 && !await dot());
+    await p.evaluate(async () => { await chrome.storage.local.set({ backupSnooze: Date.now() - 1 }); }); await p.close(); p = await panel(); await p.click('#tabSetup');
+    ok('and it comes back after the week', await card().count() === 1);
+    await Promise.all([p.waitForEvent('download'), card().locator('text=Export Backup Now').click()]); await p.waitForTimeout(200);
+    ok('Export Backup Now clears it', await card().count() === 0 && !await dot());
+    // sixteen days after that backup: one comment added, two reworded
+    await p.evaluate(async d => { await chrome.storage.local.set({ exportedAt: Date.now() - 16 * d });
+      bank.comments.push(cleanComment({ replace: 'ANOTHER', programme: 'General' })); bank.comments[0].replace += ' x'; bank.comments[1].replace += ' y'; await save(); }, day);
+    await p.close(); p = await panel(); await p.click('#tabSetup');
+    const text = await card().innerText();
+    ok('the card counts what changed since the backup', /16 days ago/.test(text) && /added 1 comment and changed 2\./.test(text), text);
+    await p.evaluate(async () => { bank.comments = bank.comments.filter(c => c.replace !== 'ANOTHER').slice(0, -1); await save(); render(); });
+    ok('and what was removed', /changed 2 comments and removed 1\./.test(await card().innerText()), await card().innerText());
+    // a backup exported in a second window clears the card in this one; then it is due again for the checks below
+    const q = await panel(); await q.evaluate(() => exportBackup()); await p.waitForTimeout(300);
+    ok('a backup made in another window clears the card here', await card().count() === 0 && !await dot());
+    await q.evaluate(async d => { await chrome.storage.local.set({ exportedAt: Date.now() - 16 * d }); bank.comments[2].replace += ' z'; await save(); }, day); await q.close(); await p.waitForTimeout(300);
+    await p.setViewportSize({ width: 360, height: 800 }); await p.click('#setup [aria-label="Text Size"] >> text=Large'); await p.waitForTimeout(200);
+    ok('the Backup Reminder buttons fit a narrow panel at Large', await p.evaluate(() => { const b = document.querySelector('#setup'); return b.scrollWidth <= b.clientWidth; }));
+    await p.click('#setup [aria-label="Text Size"] >> text=Small');
+    await p.click('#setup [aria-label="Backup Reminder"] >> text=Never');
+    ok('Never turns the reminder off', await card().count() === 0 && !await dot());
+    await p.click('#setup [aria-label="Backup Reminder"] >> text=Weekly'); await p.close(); p = await panel(); await p.click('#tabSetup');
+    ok('the choice is remembered', await card().count() === 1 && await p.locator('#setup [aria-label="Backup Reminder"] .on').innerText() === 'Weekly');
+  },
+
   // Earlier copies and the backup line
   async copies({ panel, editor, ok }) {
     const p = await panel();

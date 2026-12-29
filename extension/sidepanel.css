@@ -137,6 +137,8 @@ kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-bottom-width
 .setup{flex:1;overflow:auto;padding:10px 12px 18px}
 .scard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
 .scard.notice{border-color:var(--accent);background:var(--accent-soft)}
+.scard.due{border-color:var(--warn);background:var(--warn-soft)}
+.tg.wrap{flex-wrap:wrap}
 .scard h4{margin:0 0 6px;font-size:13px}
 .scard p{margin:6px 0}
 .btns{display:flex;flex-wrap:wrap;gap:6px}

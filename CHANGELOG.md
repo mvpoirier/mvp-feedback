@@ -7,6 +7,11 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.7.0 (2026-12-29)
+
+- New: **Backup Reminder**. When your last backup is more than two weeks old and your bank has changed since, a **Time for a Backup** card shows at the top of Setup, with a dot on the Setup tab. It says how long ago the backup was and how many comments you added or changed. **Export Backup Now** saves one; **Remind Me in a Week** hides the card for seven days.
+- Choose Weekly, Every 2 Weeks or Never under Setup → Settings → Backup Reminder. A new install is never asked.
+
 ## 1.6.1 (2026-12-29)
 
 - Fixed: in the Rubric Editor, clicking a criterion, + Add Criterion or Remove straight after emptying a cell did nothing. The click now works the first time.
