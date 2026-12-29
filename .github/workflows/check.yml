@@ -1,5 +1,5 @@
 name: Check
-# On every pull request: the zip matches the manifest version and the changelog has notes for it.
+# On every pull request: the zip matches the manifest version, the changelog has notes for it, and the browser checks pass.
 on:
   pull_request:
 permissions:
@@ -10,3 +10,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh tools/check-release.sh
+  # The browser checks: the real extension in Chromium, used like a teacher would.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/test.js

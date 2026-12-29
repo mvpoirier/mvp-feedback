@@ -27,7 +27,7 @@
 
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md) and on the [Releases](https://github.com/mvpoirier/mvp-feedback/releases) page, where each version's zip is kept. In MVP Feedback, **Setup → What's New** shows the notes for the version you have, and the Setup tab shows a dot after an update.
 
-To release a new version: bump `version` in `extension/manifest.json`, add its section at the top of `CHANGELOG.md`, run `sh tools/zip-extension.sh`, and merge to `main`. GitHub then tags it (for example `v1.0.3`) and publishes the release with the zip attached. `tools/check-release.sh` (run on every pull request) makes sure the zip and changelog match the version.
+To release a new version: bump `version` in `extension/manifest.json`, add its section at the top of `CHANGELOG.md`, run `sh tools/zip-extension.sh`, and merge to `main`. GitHub then tags it (for example `v1.0.3`) and publishes the release with the zip attached. `tools/check-release.sh` (run on every pull request) makes sure the zip and changelog match the version. Every pull request also runs the browser checks (`node tools/test.js`).
 
 ## History
 

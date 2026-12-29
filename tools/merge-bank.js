@@ -13,12 +13,18 @@ const path = require("path");
 const jsyaml = require(path.join(__dirname, "../extension/vendor/js-yaml.min.js"));
 
 const META_PREFIX = "# comment-bank-meta: ";
-const BANK = path.join(__dirname, "../extension/mvp_espanso.yaml");
+const BANK = process.env.BANK || path.join(__dirname, "../extension/mvp_espanso.yaml");   // BANK=path is for the checks
 
 function metaKey(trigger, text){
   let h1 = 5381; for (let i = 0; i < text.length; i++) h1 = ((h1 * 33) ^ text.charCodeAt(i)) >>> 0;
   return trigger + "#" + h1.toString(36);
 }
+// Some invisible characters (from pasted text) end a line in YAML and would cut a # line short (the same as in the side panel's export).
+const LINE_BREAKERS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/g;
+const noteText = t => t.replace(LINE_BREAKERS, " ");
+const oneLine = json => json.replace(LINE_BREAKERS, ch => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
+// The same shortcut and wording can sit in two groups: the second gets "~2" on its key, in file order.
+function keyCounter(){ const n = new Map(); return k => { const i = (n.get(k) || 0) + 1; n.set(k, i); return i === 1 ? k : k + "~" + i; }; }
 const indent = (s, pad) => s.replace(/\n$/, "").split("\n").map(l => l ? pad + l : l).join("\n") + "\n";
 
 function read(file){
@@ -27,20 +33,31 @@ function read(file){
   if (!Array.isArray(doc.matches)) throw new Error(`${file} has no 'matches:' list.`);
   let meta = {programmes: [], items: {}};
   for (const line of text.split(/\r?\n/)) if (line.startsWith(META_PREFIX)){ meta = JSON.parse(line.slice(META_PREFIX.length)); break; }
+  const others = Object.keys(doc).filter(k => k !== "matches");
+  if (others.length) console.log(`Note: ${path.basename(file)} also has ${others.join(", ")}, which MVP Feedback doesn't use. Left out.`);
+  const nthKey = keyCounter(), items = meta.items || {};
   const matches = doc.matches.filter(m => m && typeof m === "object").map(m => {
     const triggers = Array.isArray(m.triggers) ? m.triggers.map(String) : m.trigger != null ? [String(m.trigger)] : [];
     const replace = m.replace != null ? String(m.replace) : "";
-    return {m, key: metaKey(triggers[0] || "", replace), trigger: triggers[0] || "", replace};
+    const key = metaKey(triggers[0] || "", replace);
+    return {m, key, trigger: triggers[0] || "", replace, place: items[nthKey(key)] || items[key] || items[triggers[0]] || {}};
   });
-  return {matches, programmes: meta.programmes || [], items: meta.items || {}};
+  return {matches, programmes: meta.programmes || []};
 }
 
-function mergeProgramme(into, p){
+const levelsOf = (p, cr) => (p.critLevels && p.critLevels[cr]) || p.levels || [];
+// used: the levels the new file's comments use in a criterion
+function mergeProgramme(into, p, used){
   for (const cr of p.criteria || []) if (!into.criteria.includes(cr)) into.criteria.push(cr);
   if (p.levels && !into.levels) into.levels = p.levels;
   if (p.strands){
     into.strands = into.strands || {};
     for (const [cr, list] of Object.entries(p.strands)){
+      const theirs = levelsOf(p, cr), mine = levelsOf(into, cr);
+      const isNew = !(into.strands[cr] || []).length;
+      // a new criterion keeps its own marks; one that is already here only gains the marks its new comments need
+      const next = isNew ? theirs : into.task ? [...mine, ...theirs.filter(l => !mine.includes(l) && used(cr).has(l))] : mine;
+      if (next.length && JSON.stringify(next) !== JSON.stringify(mine)) into.critLevels = Object.assign({}, into.critLevels, {[cr]: [...next]});
       const have = into.strands[cr] || (into.strands[cr] = []);
       for (const s of list) if (!have.includes(s)) have.push(s);
     }
@@ -56,38 +73,46 @@ const old = read(BANK), inc = read(newFile);
 const programmes = JSON.parse(JSON.stringify(old.programmes));
 for (const p of inc.programmes){
   const have = programmes.find(x => x.name === p.name);
-  if (have) mergeProgramme(have, p); else programmes.push(JSON.parse(JSON.stringify(p)));
+  if (have) mergeProgramme(have, p, cr => new Set(inc.matches.filter(x => x.place.p === p.name && x.place.c === cr).map(x => x.place.l))); else programmes.push(JSON.parse(JSON.stringify(p)));
 }
-const items = Object.assign({}, old.items, inc.items);
+// A comment that is in a file more than once is told apart by its place as well.
+const count = (list, key) => list.filter(x => x.key === key).length;
+const idOf = x => count(old.matches, x.key) > 1 || count(inc.matches, x.key) > 1 ? [x.key, x.place.p, x.place.c, x.place.s, x.place.l].join("\u0000") : x.key;
 const all = [...old.matches];
-const keys = new Set(all.map(x => x.key));
+const known = new Map(all.map(x => [idOf(x), x]));
 const added = [], reworded = [];
 for (const x of inc.matches){
-  if (keys.has(x.key)) continue;
-  keys.add(x.key); all.push(x); added.push(x);
+  const id = idOf(x), have = known.get(id);
+  if (have){ if (Object.keys(x.place).length) have.place = x.place; continue; }
+  known.set(id, x); all.push(x); added.push(x);
   if (x.trigger && old.matches.some(o => o.trigger === x.trigger && o.replace !== x.replace)) reworded.push(x.trigger);
 }
 
 // Write it back grouped by programme and criterion, like the apps' own export.
 const dumpOpts = {lineWidth: -1, noRefs: true, quotingType: '"'};
-let out = "# Espanso comment bank, generated by Espanso Helper (https://mvpoirier.github.io/espanso-helper/).\n";
-out += "# You can still edit this file by hand. Lines starting with # are notes and are ignored by Espanso.\n";
-out += META_PREFIX + JSON.stringify({v: 1, programmes, items}) + "\n\nmatches:\n";
-const place = x => items[x.key] || {};
+const items = {}, nthKey = keyCounter();
+let out = "";
+const head = "# Espanso comment bank, generated by Espanso Helper (https://mvpoirier.github.io/espanso-helper/).\n";
+const place = x => x.place;
 const done = new Set();
 const section = (title, list) => {
   if (!list.length) return;
-  out += `\n  # ==== ${title} ====\n`;
+  out += `\n  # ==== ${noteText(title)} ====\n`;
   for (const x of list){
     done.add(x);
+    items[nthKey(x.key)] = x.place;
     const t = place(x).t;
-    if (Array.isArray(t) && t.length) out += `  # tags: ${t.join(", ")}\n`;
-    out += indent(jsyaml.dump([x.m], dumpOpts), "  ");
+    if (Array.isArray(t) && t.length) out += `  # tags: ${noteText(t.join(", "))}\n`;
+    // text ending in blank lines is written in quotes, or the empty line before the next heading would join it
+    const blankEnd = /(\\n\\n|"\\n)"/.test(JSON.stringify(x.m));
+    out += indent(jsyaml.dump([x.m], blankEnd ? Object.assign({forceQuotes: true}, dumpOpts) : dumpOpts), "  ");
   }
 };
 for (const p of programmes) for (const cr of ["", ...(p.criteria || [])])
   section(`${p.name} · ${cr || "(no criterion)"}`, all.filter(x => !done.has(x) && (place(x).p || "") === p.name && (place(x).c || "") === cr));
 section("Other", all.filter(x => !done.has(x)));
+out = head + "# You can still edit this file by hand. Lines starting with # are notes and are ignored by Espanso.\n" +
+  META_PREFIX + oneLine(JSON.stringify({v: 1, programmes, items})) + "\n\nmatches:\n" + out;
 
 // Check it reads back with every comment before saving.
 const back = jsyaml.load(out);
