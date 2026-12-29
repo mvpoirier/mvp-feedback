@@ -39,4 +39,4 @@ None.
 
 | # | Verdict | Reason |
 |---|---|---|
-| 1 | | |
+| 1 | Confirmed | Also found in the builder's own re-check, and reproduced on 1.6.0 with a 90 ms press on a criterion, + Add Criterion and Remove. Fixed in 1.6.1 (PR #57): `afterClick` holds the redraw until the click has landed, in `commentBox`, `newBox` and the refresh after `pendingReload`. `node tools/test.js features` has a check that fails on 1.6.0. |
