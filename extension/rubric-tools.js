@@ -475,6 +475,9 @@
     }, {wide: true});
   };
 
+  // Messages show above an open dialog, not dimmed behind it.
+  RT.onTop = el => { if (!el.showPopover) return; if (el.matches(":popover-open")) el.hidePopover(); el.showPopover(); };
+
   /* ---------- shortcuts: ⌘ on a Mac, Ctrl everywhere else ---------- */
   RT.MAC = typeof navigator === "undefined" || /Mac/i.test(navigator.platform || "");
   RT.keys = text => RT.MAC ? text : text.replace(/⌘⇧/g, "Ctrl+Shift+").replace(/⌘(Return|↩)/g, "Ctrl+Enter").replace(/⌘/g, "Ctrl+");

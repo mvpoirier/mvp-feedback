@@ -66,6 +66,58 @@ const groups = {
     ok('a file with damaged entries still imports the good ones', await p.evaluate(() => bank.comments.some(c => c.replace === 'FROM FILE')));
   },
 
+  // What goes into a file and comes back
+  async files({ panel, ok }) {
+    const p = await panel();
+    const back = await p.evaluate(() => {
+      const mine = bank;
+      bank = normalise({ programmes: [{ name: 'A\u2028B', criteria: ['x\u0085y'] }, { name: 'C', criteria: [] }], comments: [
+        { replace: 'same', triggers: ['\\a'], programme: 'A\u2028B', criterion: 'x\u0085y', tags: ['t\u2029u'] }, { replace: 'same', triggers: ['\\a'], programme: 'C' },
+        { replace: 'ends\n\n', triggers: ['\\b'], programme: 'C' }, { replace: 'next', triggers: ['\\c'], programme: 'C', tags: ['q'] }] });
+      const { out } = toEspansoYaml(), b = normalise(parseEspanso(out, 'x')); bank = mine;
+      return { cut: /^\s*#.*[\u0085\u2028\u2029]/m.test(out), where: b.comments.map(c => c.programme + '|' + c.criterion + '|' + c.replace) };
+    });
+    ok('invisible line breaks never cut a # line short', !back.cut);
+    ok('the same shortcut and wording in two groups both keep their place', back.where[0] === 'A\u2028B|x\u0085y|same' && back.where[1] === 'C||same', back.where);
+    ok('blank lines at the end of a comment come back', back.where[2] === 'C||ends\n\n', back.where);
+    // a task in both banks, with different columns
+    const task = (crits, levels, critLevels) => ({ name: 'T', criteria: crits, levels, critLevels, strands: Object.fromEntries(crits.map(c => [c, ['i']])), task: { base: '', year: '', class: 'Z' } });
+    const merged = (mine, theirs) => p.evaluate(async ([m, t]) => {
+      const cells = (who, prog) => prog.criteria.flatMap(cr => FB.levels(prog, cr).map(l => ({ programme: 'T', criterion: cr, strand: 'i', level: l, replace: who + cr + l })));
+      bank = normalise({ programmes: [m], comments: cells('mine ', m) }); await save();
+      const inc = () => ({ programmes: [t], comments: cells('theirs ', t) });
+      await mergeIn(inc()); const n = bank.comments.length; await mergeIn(inc());
+      return { hidden: bank.comments.filter(c => !FB.isGridComment(c, progByName('T'))).map(c => c.replace), again: bank.comments.length - n, first: FB.levels(progByName('T'), m.criteria[0]) };
+    }, [mine, theirs]);
+    let m = await merged(task(['B: x', 'C: y'], ['1', '2']), task(['B: x', 'C: y'], ['1', '2'], { 'C: y': ['1–2', '3–4'] }));
+    ok('merging a task with other columns hides no comments', !m.hidden.length && !m.again && m.first.join() === '1,2', m);
+    m = await merged(task(['B: x'], ['1', '2']), task(['C: y'], ['1–2', '3–4']));
+    ok('a merged criterion brings its own columns', !m.hidden.length && m.first.join() === '1,2', m);
+  },
+
+  // The edit boxes
+  async dialogs({ panel, editor, ok }) {
+    const p = await panel(), menu = i => p.locator('#dlgForm select').nth(i);
+    await p.evaluate(() => { showTab('comments'); openEdit(bank.comments.find(c => c.criterion && !c.year)); });
+    await menu(1).selectOption('');
+    ok('a comment\'s criterion can be set to none', await menu(1).inputValue() === '');
+    await p.evaluate(() => { $('#dlg').close(); openEdit(bank.comments.find(c => c.programme === 'MYP Sciences' && c.year === 'MYP 5')); });
+    await menu(4).selectOption('MYP 3'); await menu(1).selectOption({ index: 3 });
+    ok('changing the criterion keeps the year you chose', await menu(4).inputValue() === 'MYP 3');
+    await p.evaluate(() => { $('#dlg').close(); newTask({}); toast('Give the task a name.', null, true); }); await p.waitForTimeout(250);
+    ok('messages show above an open dialog', await p.evaluate(() => $('#toast').matches(':popover-open') && getComputedStyle($('#toast')).opacity === '1' && $('#toast').getBoundingClientRect().bottom < document.querySelector('.rt-dlg [type=submit]').getBoundingClientRect().top));
+    await p.evaluate(() => { document.querySelector('.rt-dlg').close(); showTab('setup'); });
+    await p.fill('#setup input.field', 'school.exa'); await p.evaluate(() => chrome.storage.local.set({ years: { x: 'y' } })); await p.waitForTimeout(250);
+    ok('a half-typed web address in Setup stays', await p.inputValue('#setup input.field') === 'school.exa' && await p.evaluate(() => document.activeElement.matches('#setup input.field')));
+    const n = await p.evaluate(async () => (await chrome.storage.local.get('copies')).copies?.length || 0);
+    const e = await editor('Y9 U2 Lab Design'), t = e.locator('.grid textarea');
+    await t.first().click(); await e.keyboard.press('Control+a'); await e.keyboard.press('Delete'); await t.nth(1).click(); await e.waitForTimeout(150);
+    ok('emptying a cell and clicking the next one keeps the cursor there', await e.evaluate(() => [...document.querySelectorAll('.grid textarea')].indexOf(document.activeElement)) === 1);
+    ok('and the emptied cell can be written in again', await t.first().getAttribute('placeholder') === 'Empty: click to write');
+    await e.click('.top .btn.danger'); await e.waitForTimeout(400);
+    ok('deleting a task in the editor keeps an earlier copy', await p.evaluate(async () => (await chrome.storage.local.get('copies')).copies.some(c => c.why === 'delete')), n);
+  },
+
   // Earlier copies and the backup line
   async copies({ panel, editor, ok }) {
     const p = await panel();

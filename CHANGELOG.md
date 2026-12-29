@@ -7,6 +7,18 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.5.1 (2026-12-28)
+
+- Fixed: merging a file could hide rubric comments when a task in it had different marks from yours. Your marks stay, and every comment now shows.
+- Fixed: a comment's criterion could not be set to (none), and changing the criterion put its year, strand and level back.
+- Fixed: Export for Espanso could make a file Espanso can't read when a group name or tag held invisible characters from pasted text, and two groups with the same shortcut and comment swapped places when the file was imported again.
+- Fixed: in the Rubric Editor, emptying a cell and clicking the next one lost your place, so you had to click twice.
+- Fixed: a web address you were typing in Setup could disappear after a minute.
+- Messages such as “Give the task a name” show clearly at the top while a box is open, instead of dimmed behind it.
+- Deleting a task in the Rubric Editor now keeps an earlier copy of your bank too, and saving Edit Group has an Undo.
+- Space inserts a comment you moved to with Tab, the same as Enter.
+- The date in backup file names is now your own date.
+
 ## 1.5.0 (2026-12-24)
 
 - Rubrics: ✎ in Feedback now lets you reword a comment **Just This Time**, for one student. Your bank stays the same. The rewording is never saved: it is forgotten when you Clear, Copy, Insert or close the panel. **Edit My Bank…** in the same box changes the comment for good.
