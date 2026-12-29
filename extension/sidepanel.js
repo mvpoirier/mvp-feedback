@@ -10,7 +10,7 @@ const DEFAULT_SITES = [
   {name: "Toddle", pattern: "https://*.toddleapp.com/*"}
 ];
 const FAV = "\u0001fav";
-const PREFS0 = {addSpace: false, autoClear: true, critLines: false, critHeadings: true, gridInComments: false, textSize: "s"};
+const PREFS0 = {addSpace: false, autoClear: true, critLines: false, critHeadings: true, gridInComments: false, textSize: "s", backupEvery: "2w"};
 const TEXT_SIZES = [["s", "Small", 1], ["m", "Medium", 1.12], ["l", "Large", 1.25]];
 const EMPTY = "\u0001empty";   // the fold that holds groups with no comments at all
 const LEVEL_ICON = {D: "🔴", R: "🟡", M: "🟢"};   // DP IA levels from codes such as D1M
@@ -23,6 +23,10 @@ let years = {};           // group name -> chosen year
 let seed = null;          // the bank that came inside this download, if any
 let seedId = null;        // the download bank already used or dismissed
 let exportedAt = 0;       // when the last backup was exported
+// The backup reminder: what the bank held at the last backup (comment id → a hash of its wording), when this bank was first seen
+// without a backup, and until when "Remind Me in a Week" keeps the reminder away. Kept in chrome.storage.local like everything else.
+let backupMark = null, backupSince = 0, backupSnooze = 0;
+const DAY = 86400000, BACKUP_EVERY = [["1w", "Weekly", 7], ["2w", "Every 2 Weeks", 14], ["never", "Never", 0]];
 let seenVersion = null;   // the version whose What's New was last opened
 let changes = [];         // CHANGELOG.md entries: {version, date, notes}
 const VERSION = chrome.runtime.getManifest().version;
@@ -227,12 +231,27 @@ function applyTextSize(){
   document.documentElement.style.setProperty("--z", z);
   document.body.style.zoom = z === 1 ? "" : z;
 }
+const showDot = () => { $("#setupDot").hidden = !newSeed() && seenVersion === VERSION && !backupDue(); };
+// A backup is due when the last one (or, with none yet, the day this bank was first seen) is older than the time chosen in Settings
+// and the bank has changed since. Never on a new install, and never while "Remind Me in a Week" holds.
+function backupDue(){
+  const days = (BACKUP_EVERY.find(x => x[0] === prefs.backupEvery) || [])[2];
+  if (!days || !bank || !bank.comments.length) return null;
+  const now = Date.now(), from = exportedAt || backupSince;
+  if (!from || now < backupSnooze || now - from < days * DAY || bank.updatedAt <= from) return null;
+  let added = 0, changed = 0;
+  if (exportedAt && backupMark) for (const c of bank.comments){
+    const was = backupMark[c.id];
+    if (was === undefined) added++; else if (was !== hashText(c.replace)) changed++;
+  }
+  return {days: Math.floor((now - from) / DAY), never: !exportedAt, added, changed};
+}
 function render(){
   const n = rubricPicks().length;
   saveRubric();
   $("#rubricCount").hidden = !n; $("#rubricCount").textContent = n;
   if (tab === "setup" && seenVersion !== VERSION){ seenVersion = VERSION; chrome.storage.local.set({seenVersion}); }
-  $("#setupDot").hidden = !newSeed() && seenVersion === VERSION;
+  showDot();
   if (tab === "comments") renderList();
   else if (tab === "rubrics") renderRubrics();
   else renderSetup();
@@ -978,6 +997,15 @@ function renderSetup(){
         h("button", {class: "btn", onclick: () => confirmReplace(seed, "this download", () => useSeed("replace"))}, "Replace All"), " ",
         h("button", {class: "btn ghost", onclick: dismissSeed}, "Ignore"))));
   }
+  const due = backupDue();
+  if (due){
+    const since = [due.added ? "added " + plural(due.added, "comment") : "", due.changed ? "changed " + due.changed : ""].filter(Boolean).join(" and ");
+    box.append(h("div", {class: "scard due"}, h("h4", null, "⏰ Time for a Backup"),
+      h("p", null, ...(due.never ? ["You have not exported a backup yet."] : ["Your last backup was ", h("b", null, plural(due.days, "day") + " ago"), "." + (since ? ` Since then you ${since}.` : "")])),
+      h("p", {class: "hint"}, "A backup is the only copy outside Chrome. It takes one click and saves to your Downloads folder."),
+      h("p", null, h("button", {class: "btn primary", onclick: exportBackup}, "Export Backup Now"), " ",
+        h("button", {class: "btn ghost", onclick: async () => { backupSnooze = Date.now() + 7 * DAY; await chrome.storage.local.set({backupSnooze}); render(); }}, "Remind Me in a Week"))));
+  }
   const nC = bank ? bank.comments.length : 0, nG = bank ? bank.programmes.length : 0;
   box.append(card2("📦 Your Bank",
     h("p", {class: "muted"}, bank ? `${plural(nC, "comment")} in ${plural(nG, "group")} · last changed ${ago(bank.updatedAt)} · ${exportedAt ? "last backup " + ago(exportedAt) : "never backed up"}` : "No comments yet."),
@@ -1007,6 +1035,10 @@ function renderSetup(){
         h("button", {class: prefs.textSize === k ? "on" : "", "aria-pressed": String(prefs.textSize === k),
           onclick: async () => { prefs = Object.assign({}, prefs, {textSize: k}); applyTextSize(); await chrome.storage.local.set({prefs}); renderSetup(); }}, label)))),
     tg("critLines", "Start each criterion with a heading when you Copy or Insert a rubric"),
+    h("div", {class: "tg"}, h("span", null, "Backup Reminder"),
+      h("div", {class: "yr", role: "group", "aria-label": "Backup Reminder"}, BACKUP_EVERY.map(([k, label]) =>
+        h("button", {class: prefs.backupEvery === k ? "on" : "", "aria-pressed": String(prefs.backupEvery === k),
+          onclick: async () => { await setPref("backupEvery", k); render(); }}, label)))),
     tg("addSpace", "Add a space after each inserted comment"),
     tg("critHeadings", "Show criterion headings in Comments"),
     tg("gridInComments", "Also show rubric grid comments in Comments"),
@@ -1059,7 +1091,9 @@ function exportBackup(){
   const data = {app: "MVP Feedback", v: 1, exportedAt: new Date().toISOString(),
     bank: {programmes: bank.programmes, comments: bank.comments, favOrder: bank.favOrder, classes: bank.classes || []}};
   download(`MVP Feedback Backup ${today()}.json`, JSON.stringify(data, null, 1), "application/json");
-  exportedAt = Date.now(); chrome.storage.local.set({exportedAt}); if (tab === "setup") renderSetup();
+  exportedAt = Date.now(); backupSnooze = 0;
+  backupMark = Object.fromEntries(bank.comments.map(c => [c.id, hashText(c.replace)]));
+  chrome.storage.local.set({exportedAt, backupMark, backupSnooze}); showDot(); if (tab === "setup") renderSetup();
   toast("Backup saved to your Downloads folder.");
 }
 function metaKey(trigger, text){
@@ -1691,13 +1725,16 @@ async function repairBuiltInGrids(){
 
 /* ---------- start ---------- */
 async function loadState(keepBank){
-  const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId", "seenVersion", "exportedAt"]);
+  const s = await chrome.storage.local.get(["bank", "favs", "prefs", "collapsed", "extraSites", "years", "seedId", "seenVersion", "exportedAt", "backupMark", "backupSince", "backupSnooze"]);
   if (!keepBank || !bank){ bank = s.bank ? normalise(s.bank) : null; base = bank && JSON.parse(JSON.stringify(bank)); }
   prefs = Object.assign({}, PREFS0, s.prefs || {});
   if (s.prefs && s.prefs.autoClear === undefined && s.prefs.clearAfterInsert === false) prefs.autoClear = false;   // 1.2.5: the old "clear after Insert" choice carries over
   applyTextSize();
   collapsed = s.collapsed || {}; extraSites = s.extraSites || []; years = s.years || {}; seedId = s.seedId || null; exportedAt = s.exportedAt || 0;
   seenVersion = s.seenVersion || null;
+  backupMark = s.backupMark || null; backupSnooze = s.backupSnooze || 0; backupSince = s.backupSince || 0;
+  // a bank with no backup yet: the reminder counts from the first time it is seen here, so a new install is left in peace
+  if (s.bank && !exportedAt && !backupSince){ backupSince = Date.now(); await chrome.storage.local.set({backupSince}); }
   // a fresh install has nothing new to point at; an update from an older version shows the Setup dot
   if (!seenVersion && !s.bank){ seenVersion = VERSION; await chrome.storage.local.set({seenVersion}); }
   // stars from the old Espanso Helper panel (0.x) move onto the comments once
@@ -1709,7 +1746,7 @@ async function loadState(keepBank){
 }
 chrome.storage.onChanged.addListener(async (ch, area) => {
   if (area !== "local" || !ready) return;   // start-up writes its own keys; reloading then would drop what it just added
-  if (Object.keys(ch).every(k => ["lastTab", "rubricState", "copies", "copyDay", "exportedAt"].includes(k))) return;   // nothing on show changed
+  if (Object.keys(ch).every(k => ["lastTab", "rubricState", "copies", "copyDay", "exportedAt", "backupMark", "backupSince", "backupSnooze"].includes(k))) return;   // nothing on show changed
   // another MVP Feedback window changed something
   if (ch.bank && bank && base && !absorb(ch.bank.newValue) && Object.keys(ch).length === 1) return;   // our own save, or one already brought in
   if (document.querySelector("dialog[open]") || drag){ stale = true; return; }

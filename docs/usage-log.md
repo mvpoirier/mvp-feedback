@@ -24,3 +24,4 @@ One line per finished Claude thread or session in this repo, newest at the botto
 | 2026-12-29 | Check and polish MVP Feedback (recheck, 1.5.2) | Claude Opus 5.6 | not shown in session | not shown in session | ok |
 | 2026-12-29 | Re-check MVP Feedback saved comments (1.5.3, three mock-ups) | Claude Fable 5.2 | not shown in session | not shown in session | ok |
 | 2026-12-29 | Check and polish MVP Feedback (four new features, 1.6.0) | Claude Opus 5.6 | not shown in session | not shown in session | ok |
+| 2026-12-29 | Re-check MVP Feedback saved comments (Backup Reminder, 1.7.0) | Claude Fable 5.2 | not shown in session | not shown in session | ok |
