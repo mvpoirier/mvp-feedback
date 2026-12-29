@@ -1,7 +1,8 @@
 # Handoff
 
-## Where Things Stand (2026-12-28)
+## Where Things Stand (2026-12-29)
 
+- MVP Feedback 1.5.2 (2026-12-29, Mike chose "Build and publish 1.5.2"): Undo brings back rubric picks (`marks` in `sidepanel.js`); `tools/merge-bank.js` keeps a new criterion's own marks and a comment that sits in two groups; the browser checks now cover Insert (on a stand-in page) and the bank merge, and run by themselves on every pull request.
 - MVP Feedback 1.5.1 (2026-12-28, third audit; Mike chose "Fix and publish" through Workflow HQ): `mergeGrid` (a merged criterion brings its own columns; task rows and columns are added when a new comment needs them), `want` in `openEdit`, Espanso export brought level with Espanso Helper's (`oneLine`, `noteText`, `keyCounter`, quoted blank endings), `RT.onTop` (messages above dialogs, a popover), js-yaml 4.1.1. Speed was measured and is fine: opens in under 0.3 s, and searching 3,000 comments takes under 0.4 s.
 - Ideas for Mike to decide: `docs/ideas/README.md`.
 

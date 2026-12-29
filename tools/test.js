@@ -95,9 +95,55 @@ const groups = {
     ok('a merged criterion brings its own columns', !m.hidden.length && m.first.join() === '1,2', m);
   },
 
+  // Insert, on a stand-in page at a Google address (the real sites need an account)
+  async insert({ ctx, panel, ok }) {
+    await ctx.route('https://docs.google.com/**', r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><textarea id=box></textarea><input id=line><div id=rich contenteditable>Hi </div>
+      <div id=late contenteditable></div><div id=host></div><iframe srcdoc="<div id=framed contenteditable></div>"></iframe><script>
+      late.addEventListener('beforeinput', e => { e.preventDefault(); const d = e.data; setTimeout(() => { late.textContent += d; }, 5); });
+      host.attachShadow({ mode: 'open' }).innerHTML = '<textarea id=shady></textarea>';</script>` }));
+    const doc = await ctx.newPage(); await doc.goto('https://docs.google.com/stand-in');
+    const p = await panel();
+    await p.evaluate(async () => { const [t] = await chrome.tabs.query({ url: 'https://docs.google.com/*' }); history.replaceState(null, '', '?tab=' + t.id); });
+    const put = async (box, text) => { await box.click(); await doc.waitForTimeout(60); const r = await p.evaluate(t => insert(t), text); await doc.waitForTimeout(40); return [r, await box.evaluate(e => e.value ?? e.innerText)]; };
+    const good = (x, want) => x[0] === true && x[1].replace(/\n+/g, '|') === want;
+    let r = await put(doc.locator('#box'), 'One.\n\nTwo.'); ok('Insert fills a text box and keeps the blank line', r[0] === true && r[1] === 'One.\n\nTwo.', r);
+    await doc.locator('#box').evaluate(e => e.setSelectionRange(4, 4)); await doc.waitForTimeout(60); await p.evaluate(() => insert('X'));
+    ok('it goes in at the cursor', (await doc.locator('#box').inputValue()).startsWith('One.X'));
+    r = await put(doc.locator('#line'), 'One.'); ok('a one-line box', good(r, 'One.'), r);
+    r = await put(doc.locator('#rich'), 'One.\n\nTwo.'); ok('a rich text box', r[0] === true && /One\.\s+Two\./.test(r[1]), r);
+    r = await put(doc.locator('#shady'), 'One.'); ok('a box inside a web component', good(r, 'One.'), r);
+    r = await put(doc.frameLocator('iframe').locator('#framed'), 'One.'); ok('a box inside a frame', good(r, 'One.'), r);
+    await doc.reload(); await doc.waitForTimeout(100);
+    ok('with no box clicked it copies instead', await p.evaluate(() => insert('One.')) === 'copied');
+  },
+
+  // tools/merge-bank.js, on a copy of the built-in bank
+  async bankfile({ panel, ok }) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mvpf-bank-')), bankFile = path.join(dir, 'bank.yaml'), file = path.join(dir, 'new.yaml');
+    fs.copyFileSync(path.join(EXT, 'mvp_espanso.yaml'), bankFile);
+    const p = await panel(), read = () => p.evaluate(t => normalise(parseEspanso(t, 'x')), fs.readFileSync(bankFile, 'utf8'));
+    const before = await read();
+    fs.writeFileSync(file, await p.evaluate(() => {
+      const mine = bank, cell = (g, cr, l, t) => ({ replace: t || 'new ' + cr + l, triggers: ['\\new'], programme: g, criterion: cr, strand: 'i', level: l });
+      bank = normalise({ programmes: [{ name: 'MYP Sciences', criteria: ['E: New\u2028'], levels: ['1', '2'], strands: { 'E: New\u2028': ['i'] } }, { name: 'Second', criteria: [] }],
+        comments: [cell('MYP Sciences', 'E: New\u2028', '1'), cell('MYP Sciences', 'E: New\u2028', '2'), { replace: 'twice', triggers: ['\\tw'], programme: 'MYP Sciences' }, { replace: 'twice', triggers: ['\\tw'], programme: 'Second' }] });
+      const { out } = toEspansoYaml(); bank = mine; return out;
+    }));
+    const merge = () => require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'merge-bank.js'), file], { env: Object.assign({}, process.env, { BANK: bankFile }) });
+    merge(); const b = await read(), once = fs.readFileSync(bankFile, 'utf8');
+    ok('merging a new bank file keeps every comment and place', before.comments.every(c => b.comments.some(d => ['replace', 'programme', 'criterion', 'strand', 'level', 'year'].every(k => c[k] === d[k]))));
+    ok('a new criterion keeps its own marks', await p.evaluate(b => { const g = b.programmes.find(x => x.name === 'MYP Sciences'); return b.comments.filter(c => c.criterion.startsWith('E: New') && FB.isGridComment(c, g)).length === 2 && FB.levels(g, 'A: Knowing and understanding')[0] === '1–2'; }, b));
+    ok('one comment in two groups stays in both', b.comments.filter(c => c.replace === 'twice').map(c => c.programme).join() === 'MYP Sciences,Second');
+    merge(); ok('merging the same file again changes nothing', fs.readFileSync(bankFile, 'utf8') === once);
+    fs.rmSync(dir, { recursive: true, force: true });
+  },
+
   // The edit boxes
   async dialogs({ panel, editor, ok }) {
     const p = await panel(), menu = i => p.locator('#dlgForm select').nth(i);
+    await p.locator('.r-l').nth(1).click();
+    ok('Undo after deleting a picked comment picks it again', await p.evaluate(async () => { await deleteComment([...picks.values()][0]); const none = picks.size; await undoLast(); return none === 0 && rubricPicks().length === 1; }));
+    ok('and so does Undo after Replace All', await p.evaluate(async () => { await useSeed('replace'); const none = picks.size; await undoLast(); return none === 0 && rubricPicks().length === 1; }));
     await p.evaluate(() => { showTab('comments'); openEdit(bank.comments.find(c => c.criterion && !c.year)); });
     await menu(1).selectOption('');
     ok('a comment\'s criterion can be set to none', await menu(1).inputValue() === '');
@@ -253,7 +299,7 @@ async function run(name) {
       await page.addInitScript(m => Object.defineProperty(navigator, 'platform', { get: () => m ? 'MacIntel' : 'Win32' }), !!mac);
       await page.goto(`chrome-extension://${id}/${url}`); await page.waitForTimeout(600); return page;
     };
-    await groups[name]({ ok: (label, good, info) => out.push([!!good, label, info]), panel: mac => open('sidepanel.html', null, mac),
+    await groups[name]({ ctx, ok: (label, good, info) => out.push([!!good, label, info]), panel: mac => open('sidepanel.html', null, mac),
       editor: rubric => open('editor.html#' + encodeURIComponent(rubric), { width: 1280, height: 800 }) });
   } catch (x) { out.push([false, 'stopped: ' + x.message]); }
   await ctx.close(); fs.rmSync(dir, { recursive: true, force: true });

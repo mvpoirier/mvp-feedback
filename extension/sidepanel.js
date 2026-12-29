@@ -189,13 +189,20 @@ function favList(){ return bank.favOrder.map(byId).filter(Boolean); }
 
 /* ---------- undo for deletes and big changes ---------- */
 let undoSnap = null, heldSnap = null;
-function remember(){ undoSnap = JSON.stringify(bank); }
+let undoMarks = null, heldMarks = null;   // the rubric on show and its picks at that moment, so Undo brings those back too
+const marks = () => ({picks: [...picks], prog: rub.prog, crit: rub.crit});
+function remember(){ undoSnap = JSON.stringify(bank); undoMarks = marks(); }
 // For the dialogs in rubric-tools.js: hold a copy just before the change, and keep it as the Undo step only if the change is made.
-const hold = () => { heldSnap = JSON.stringify(bank); };
-const keepHeld = () => { undoSnap = heldSnap; };
+const hold = () => { heldSnap = JSON.stringify(bank); heldMarks = marks(); };
+const keepHeld = () => { undoSnap = heldSnap; undoMarks = heldMarks; };
 async function undoLast(){
   if (!undoSnap) return;
-  bank = JSON.parse(undoSnap); undoSnap = null;
+  const m = undoMarks, gone = m && !progByName(m.prog);   // the change took away the rubric that was on show
+  bank = JSON.parse(undoSnap); undoSnap = undoMarks = null;
+  if (m){
+    for (const [k, id] of m.picks) if (byId(id) && !picks.has(k)) picks.set(k, id);
+    if (gone && progByName(m.prog)){ rub.prog = m.prog; rub.crit = m.crit; }
+  }
   await save(); render(); toast("Undone.");
 }
 
