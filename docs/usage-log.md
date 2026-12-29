@@ -21,3 +21,5 @@ One line per finished Claude thread or session in this repo, newest at the botto
 | 2026-12-24 | Audit and polish MVP Feedback (1.2.7 to 1.5.0) | Claude Opus 5.6 | not shown in session | not shown in session | ok |
 | 2026-12-25 | Update Workflow HQ and find remaining work (tidied finished hand-off items) | Sonnet 5.6 | medium | not shown | ok |
 | 2026-12-28 | Check and polish MVP Feedback (1.5.1) | Claude Opus 5.6 | not shown in session | not shown in session | ok |
+| 2026-12-29 | Check and polish MVP Feedback (recheck, 1.5.2) | Claude Opus 5.6 | not shown in session | not shown in session | ok |
+| 2026-12-29 | Re-check MVP Feedback saved comments (1.5.3, three mock-ups) | Claude Fable 5.2 | not shown in session | not shown in session | ok |

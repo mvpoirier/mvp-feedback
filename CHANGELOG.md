@@ -13,6 +13,11 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
 - Fixed: merging a backup or file left out a comment when the same wording was in it twice, such as “Not yet shown.” in several cells of a rubric, or one comment kept in two groups. Each place now comes across, and merging the same file again still adds nothing twice.
 - Fixed: loading a backup or an earlier copy made in versions 1.2.3 to 1.2.6 could leave the Y11 U2 rubric empty, with its comments under “Other”. They now go into their cells.
 
+## 1.5.2 (2026-12-29)
+
+- Fixed: Undo after deleting a comment, a task or a group, or after Replace All, now also brings back the rubric levels you had picked.
+- Fixed: the See All Versions link in Setup was almost unreadable in dark mode.
+
 ## 1.5.1 (2026-12-28)
 
 - Fixed: merging a file could hide rubric comments when a task in it had different marks from yours. Your marks stay, and every comment now shows.
