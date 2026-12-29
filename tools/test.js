@@ -196,6 +196,13 @@ const groups = {
     ok('and one from the other year, with its label', (await find('\\m3aiii12')).join() === 'Aiii · 1–2 · MYP 3');
     const both = await find('aiii 1–2');
     ok('the year that is switched on comes first', both[0].endsWith('MYP 5') && both.some(x => x.endsWith('MYP 3')), both);
+    const first = await p.evaluate(() => { prefs.gridInComments = true; renderList(); const r = document.querySelector('#list .chip').textContent; prefs.gridInComments = false; renderList(); return r; });
+    ok('also when rubric comments show in Comments', first.endsWith('MYP 5'), first);
+    const heads = await p.evaluate(() => ['B', 'B: Inquiring', 'Criterion B – Inquiring', 'X-ray skills', 'Research design'].map(crit => groupTitle({ prog: 'a', crit }, [{ prog: 'a' }])).join('|'));
+    ok('headings suit every way to name a criterion', heads === 'Criterion B|Criterion B (Inquiring)|Criterion B (Inquiring)|X-ray skills|Research design', heads);
+    await p.setViewportSize({ width: 320, height: 420 }); await p.click('#tabRubrics'); await p.evaluate(() => { prefs.textSize = 'l'; applyTextSize(); fbOpen = true; render(); });
+    const fit = await p.evaluate(() => { const l = document.querySelector('.fb-list'), s = l.querySelector('.crit-lines'); return [l.clientHeight, l.scrollWidth - l.clientWidth, s.getBoundingClientRect().right <= innerWidth]; });
+    ok('the Feedback list keeps its room on a small panel with Large text', fit[0] > 60 && fit[1] <= 0 && fit[2], fit);
     ok('ordinary words don\'t match shortcuts', await p.evaluate(() => { q = 'cite'; const c = bank.comments.find(c => c.triggers.includes('\\apa')); const hit = isShortcut(c, 'ap'); q = ''; return !hit; }));
 
     const e = await editor(L), kinds = () => e.evaluate(() => [...document.querySelectorAll('.side .kind')].map(x => x.textContent).join());
@@ -210,6 +217,9 @@ const groups = {
     await e.click('.ctab.on .gaps'); ok('clicking the count goes to it', await e.evaluate(() => [...document.querySelectorAll('.grid textarea')].indexOf(document.activeElement)) === 9);
     await e.keyboard.type('Back'); await e.waitForTimeout(100);
     ok('writing in it clears the count and keeps the cursor', await gaps() === '' && await e.evaluate(() => document.activeElement.value) === 'Back');
+    await e.keyboard.press('Control+a'); await e.keyboard.press('Delete');
+    await e.locator('.ctab').nth(1).scrollIntoViewIfNeeded(); const c = await e.locator('.ctab').nth(1).boundingBox(); await e.mouse.move(c.x + c.width - 6, c.y + 8); await e.mouse.down(); await e.waitForTimeout(80); await e.mouse.up(); await e.waitForTimeout(100);
+    ok('a click on another criterion straight after emptying a cell still lands', await e.evaluate(() => crit.startsWith('C') && /1 empty/.test(document.querySelector('.ctab').textContent)));
   },
 
   // The edit boxes
