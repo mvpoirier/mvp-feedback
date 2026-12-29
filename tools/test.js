@@ -66,6 +66,45 @@ const groups = {
     ok('a file with damaged entries still imports the good ones', await p.evaluate(() => bank.comments.some(c => c.replace === 'FROM FILE')));
   },
 
+  // A backup put back on a new computer, or an old one put back here
+  async restore({ panel, ok }) {
+    const p = await panel();
+    const r = await p.evaluate(async () => {
+      const out = {}, wait = () => new Promise(r => setTimeout(r, 300));
+      const ids = bank.comments.slice(0, 40).filter((c, i) => i % 7 === 0).map(c => c.id).reverse();
+      for (const id of ids) byId(id).fav = true; bank.favOrder = [...ids]; await save();
+      const file = b => JSON.stringify({ app: 'MVP Feedback', v: 1, bank: { programmes: b.programmes, comments: b.comments, favOrder: b.favOrder, classes: b.classes } });
+      const mine = file(bank), order = () => bank.favOrder.map(id => byId(id).replace).join('|'), was = order();
+      bank = normalise({}); await importFile(new File([mine], 'b.json')); await wait();
+      out.stars = order() === was;
+      // the same wording in two cells of a rubric of your own, and in two groups
+      const b = JSON.parse(JSON.stringify(bank)), n = bank.comments.length;
+      b.programmes.push({ name: 'My Rubric', criteria: ['Crit'], levels: ['1', '2'], strands: { Crit: ['i', 'ii'] } }, { name: 'Year 9', criteria: [] }, { name: 'Year 10', criteria: [] });
+      for (const s of ['i', 'ii']) for (const l of ['1', '2']) b.comments.push({ id: uid(), replace: l === '1' ? 'Not yet shown.' : 'Shown ' + s, programme: 'My Rubric', criterion: 'Crit', strand: s, level: l });
+      for (const g of ['Year 9', 'Year 10', 'Year 10']) b.comments.push({ id: uid(), replace: 'Please see me.', programme: g });
+      await mergeIn(parseFile(file(b), 'b.json'));
+      out.cells = bank.comments.filter(c => FB.isGridComment(c, progByName('My Rubric'))).length;
+      out.groups = bank.comments.filter(c => c.replace === 'Please see me.').map(c => c.programme).join();
+      await mergeIn(parseFile(file(b), 'b.json')); out.twice = bank.comments.length - n;
+      // a backup from 1.2.3 to 1.2.6: the Y11 U2 comments sat under "Other" and their rubric was empty
+      const old = JSON.parse(JSON.stringify(bank)), y = old.programmes.find(x => x.task && x.task.id === 'y11u2-physics-research');
+      old.programmes.push({ name: 'Other', criteria: [] });
+      for (const c of old.comments) if (c.programme === y.name){ c.programme = 'Other'; c.criterion = ''; delete c.strand; delete c.level; }
+      const filled = () => bank.comments.filter(c => FB.isGridComment(c, progByName(y.name))).length;
+      await replaceWith(parseFile(file(old), 'old.json'), 'old.json'); out.filed = filled(); out.other = !!progByName('Other');
+      await chrome.storage.local.set({ copies: [{ at: Date.now(), why: 'day', bank: JSON.parse(file(old)).bank }] });
+      bank.comments = bank.comments.filter(c => c.programme !== y.name); await save(); out.emptied = filled();
+      return out;
+    });
+    ok('a backup on a new computer keeps the order of your favourites', r.stars);
+    ok('merging a backup keeps the same wording in two cells of a rubric', r.cells === 4, r.cells);
+    ok('and in two groups, once each', r.groups === 'Year 9,Year 10', r.groups);
+    ok('merging it again adds nothing', r.twice === 6, r.twice);
+    ok('an old backup\'s Y11 U2 comments go into their rubric', r.filed === 32 && !r.other, r);
+    await p.click('#tabSetup'); await p.click('text=Earlier Copies…'); await p.waitForSelector('#dlg[open]'); await p.click('#dlgForm .primary'); await p.waitForTimeout(400);
+    ok('and so do an earlier copy\'s', r.emptied === 0 && await p.evaluate(() => bank.comments.filter(c => FB.isGridComment(c, bank.programmes.find(x => x.task && x.task.id === 'y11u2-physics-research'))).length) === 32);
+  },
+
   // What goes into a file and comes back
   async files({ panel, ok }) {
     const p = await panel();

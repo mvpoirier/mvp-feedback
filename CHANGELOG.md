@@ -7,6 +7,12 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.5.3 (2026-12-29)
+
+- Fixed: putting a backup on a new computer lost the order of your favourites. They now come back in the order you had them.
+- Fixed: merging a backup or file left out a comment when the same wording was in it twice, such as “Not yet shown.” in several cells of a rubric, or one comment kept in two groups. Each place now comes across, and merging the same file again still adds nothing twice.
+- Fixed: loading a backup or an earlier copy made in versions 1.2.3 to 1.2.6 could leave the Y11 U2 rubric empty, with its comments under “Other”. They now go into their cells.
+
 ## 1.5.2 (2026-12-29)
 
 - Fixed: Undo after deleting a comment, a task or a group, or after Replace All, now also brings back the rubric levels you had picked.
