@@ -13,6 +13,7 @@ The builder writes the briefs and adds rows here. Reviewers take the next Open b
 | 05 | [Keyboard Marking and the 1.2.x Side Panel](brief-05-keyboard-marking.md) | Checked (PR #37) | needs Chrome | High | Neon High · Opus Medium | **Checked:** Message over the Feedback bar fixed in 1.2.7; DP key hint, Large text tabs and editor Text Size planned for 1.3.0. |
 | 06 | [Insert in Real Google Docs and ManageBac](brief-06-google-docs-insert.md) | Open | needs Chrome and a Google account | High | Neon High · Opus Medium | Comment, reply and edit boxes, body fall-back, other sites, ⌘Return. |
 | 07 | [Verify the 1.2.2 Fixes and the 1.2.3/1.2.4 Rubric](brief-07-verify-1-2-2.md) | Checked (PR #38) | needs Chrome | High | Neon High · Opus Medium | **Checked:** Empty Y11 U2 on new installs and the import button name fixed in 1.2.7; Di wording left as on the task sheet. |
+| 08 | [Release Check of 1.5.1 to 1.6.0](report-08-release-check-151-160.md) (no brief) | Done (PR #58) | any | High | Neon High · Opus Medium | 1.5.1 to 1.6.0: saved comments, backups, rubric editor, search. Claude, not independent |
 
 ## Later (Not Yet Briefed)
 
