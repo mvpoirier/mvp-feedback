@@ -10,7 +10,7 @@ const DEFAULT_SITES = [
   {name: "Toddle", pattern: "https://*.toddleapp.com/*"}
 ];
 const FAV = "\u0001fav";
-const PREFS0 = {addSpace: false, autoClear: true, critHeadings: true, gridInComments: false, textSize: "s"};
+const PREFS0 = {addSpace: false, autoClear: true, critLines: false, critHeadings: true, gridInComments: false, textSize: "s"};
 const TEXT_SIZES = [["s", "Small", 1], ["m", "Medium", 1.12], ["l", "Large", 1.25]];
 const EMPTY = "\u0001empty";   // the fold that holds groups with no comments at all
 const LEVEL_ICON = {D: "🔴", R: "🟡", M: "🟢"};   // DP IA levels from codes such as D1M
@@ -65,7 +65,12 @@ function favKey(c){   // the 0.x panel's favourite key, used once to carry old s
 function matchesSearch(c){
   const w = words(); if (!w.length) return true;
   const hay = norm([c.replace, c.label, c.tags.join(" "), c.programme, c.criterion].join(" \u0001 "));
-  return w.every(x => hay.includes(x));
+  return w.every(x => hay.includes(x) || isShortcut(c, x));
+}
+// A shortcut typed from its start: \m5aiii, or m5aiii without the backslash. Without it, only a whole shortcut or one with a number counts, so ordinary words don't match.
+function isShortcut(c, word){
+  return c.triggers.some(t => { const s = norm(t), bare = s.replace(/^[^a-z0-9]+/, "");
+    return /^[^a-z0-9]/.test(word) ? word.length > 1 && s.startsWith(word) : word === bare || (word.length > 2 && /\d/.test(word) && bare.startsWith(word)); });
 }
 function highlighted(text){
   const w = words().filter(x => x.length > 1);
@@ -269,7 +274,7 @@ function renderList(){
   for (const p of bank.programmes){
     if (p.task && !prefs.gridInComments) continue;   // task rubrics live in the Rubrics tab
     const yr = yearFor(p);
-    const items = bank.comments.filter(c => c.programme === p.name && FB.yearOK(c, yr) && shownInComments(c, p) && matchesSearch(c));
+    const items = bank.comments.filter(c => c.programme === p.name && (searching || FB.yearOK(c, yr)) && shownInComments(c, p) && matchesSearch(c));   // a search covers every year
     if (searching && !items.length) continue;
     any = any || items.length > 0;
     if (!searching && !bank.comments.some(c => c.programme === p.name)){ empties.push(p); continue; }
@@ -286,21 +291,24 @@ function renderList(){
 }
 
 // Rubric grid comments (a strand and a level) live in the Rubrics tab, unless Setup says to show them here too.
-// Comments that match the search but only show in the Rubrics tab, in group order.
+// Comments that match the search but only show in the Rubrics tab, in group order. Every year is searched; the year that is switched on comes first.
 function rubricHits(){
-  return bank.programmes.flatMap(p => bank.comments.filter(c => c.programme === p.name && (p.task ? !prefs.gridInComments : FB.yearOK(c, yearFor(p)) && !shownInComments(c, p)) && matchesSearch(c)));
+  return bank.programmes.flatMap(p => {
+    const all = bank.comments.filter(c => c.programme === p.name && (p.task ? !prefs.gridInComments : !shownInComments(c, p)) && matchesSearch(c)), here = c => FB.yearOK(c, yearFor(p));
+    return [...all.filter(here), ...all.filter(c => !here(c))];
+  });
 }
 // How many comments match in the Comments tab (a favourite that is also in its group counts once).
 function commentHits(favs){
   const ids = new Set(favs.map(c => c.id));
   for (const p of bank.programmes) if (!p.task || prefs.gridInComments) for (const c of bank.comments)
-    if (c.programme === p.name && FB.yearOK(c, yearFor(p)) && shownInComments(c, p) && matchesSearch(c)) ids.add(c.id);
+    if (c.programme === p.name && shownInComments(c, p) && matchesSearch(c)) ids.add(c.id);
   return ids.size;
 }
 function shownInComments(c, p){ return prefs.gridInComments || !FB.isGridComment(c, p); }
 function groupBox({key, title, p, items, searching}){
   const fav = key === FAV, open = searching || isOpen(key);
-  const total = fav ? bank.favOrder.length : bank.comments.filter(c => c.programme === key && FB.yearOK(c, yearFor(p)) && shownInComments(c, p)).length;
+  const total = fav ? bank.favOrder.length : bank.comments.filter(c => c.programme === key && (searching || FB.yearOK(c, yearFor(p))) && shownInComments(c, p)).length;
   const inRubrics = fav ? 0 : bank.comments.filter(c => c.programme === key && FB.yearOK(c, yearFor(p)) && !shownInComments(c, p)).length;
   const head = h("div", {class: "gh" + (fav ? " fav" : ""), "data-group": key},
     fav ? null : h("span", {class: "grip", title: "Drag to move this group", "aria-hidden": "true"}, "⋮⋮"),
@@ -350,8 +358,8 @@ function card(c, inFav, above, below){
     h("button", {class: "star" + (c.fav ? " on" : ""), title: c.fav ? "Remove from favourites" : "Add to favourites",
       "aria-label": c.fav ? "Remove from favourites" : "Add to favourites", "aria-pressed": String(!!c.fav),
       onclick: e => { e.stopPropagation(); toggleFav(c.id); }}, c.fav ? "★" : "☆"),
-    h("div", {class: "text"}, inGrid ? h("span", {class: "chip"}, FB.rowLabel(c.criterion, c.strand) + " · " + c.level) : null, ...highlighted(c.replace),
-      inFav || searchingNow() ? h("span", {class: "from muted"}, c.programme + (c.criterion ? " · " + c.criterion : "")) : null),
+    h("div", {class: "text"}, inGrid ? h("span", {class: "chip"}, FB.rowLabel(c.criterion, c.strand) + " · " + c.level + (c.year ? " · " + c.year : "")) : null, ...highlighted(c.replace),
+      inFav || searchingNow() ? h("span", {class: "from muted"}, c.programme + (c.criterion ? " · " + c.criterion : "") + (c.year && !inGrid ? " · " + c.year : "")) : null),
     above || below ? h("div", {class: "mv"}, mover("↑", "Move Up", above, false), mover("↓", "Move Down", below, true)) : null,
     h("div", {class: "acts"},
       h("button", {class: "icon", title: "Edit", "aria-label": "Edit comment", onclick: e => { e.stopPropagation(); openEdit(c); }}, "✎"),
@@ -819,8 +827,26 @@ function openReword(c){
       renderTray();
     });
 }
-function rubricText(){ return rubricPicks().map(textOf).join("\n\n"); }   // a blank line between strand comments
-function critTitle(crit){ const L = FB.letter(crit); return L ? "Criterion " + L : crit; }
+// The picked comments, one group for each criterion of each rubric.
+function pickGroups(){
+  const groups = [];
+  for (const c of rubricPicks()){
+    const last = groups[groups.length - 1];
+    if (last && last.prog === c.programme && last.crit === c.criterion) last.items.push(c);
+    else groups.push({prog: c.programme, crit: c.criterion, items: [c]});
+  }
+  return groups;
+}
+// "Criterion B (Inquiring and designing)"; the rubric's name comes first when comments from several rubrics are picked
+function groupTitle(g, groups){
+  const m = /^\s*(?:criterion\s+)?([A-Z])\s*[:.)\-–]\s*(.+)$/i.exec(g.crit);
+  return (groups.some(x => x.prog !== g.prog) ? g.prog + " · " : "") + (m ? `Criterion ${m[1].toUpperCase()} (${m[2].trim()})` : g.crit);
+}
+// a blank line between strand comments, and each criterion's heading right above its first one if that switch is on
+function rubricText(){
+  return pickGroups().map((g, i, all) => (prefs.critLines && g.crit ? groupTitle(g, all) + "\n" : "") + g.items.map(textOf).join("\n\n")).join("\n\n");
+}
+const setPref = async (key, value) => { prefs = Object.assign({}, prefs, {[key]: value}); await chrome.storage.local.set({prefs}); };
 // A best-fit hint: the average position of the chosen strand levels in this rubric's level list. The teacher decides the mark.
 function suggestedLevel(p, chosen){
   const levels = FB.levels(p, chosen.length ? chosen[0].criterion : "");
@@ -830,19 +856,13 @@ function suggestedLevel(p, chosen){
 }
 function renderTray(){
   const tray = $("#tray"), chosen = rubricPicks(), n = chosen.length;
-  const progs = new Set(chosen.map(c => c.programme));
   const list = h("div", {class: "fb-list"});
   if (!n) list.append(h("div", {class: "fb-empty muted"}, "Tap a level on a strand and its comment appears here."));
-  const groups = [];
-  for (const c of chosen){
-    const last = groups[groups.length - 1];
-    if (last && last.prog === c.programme && last.crit === c.criterion) last.items.push(c);
-    else groups.push({prog: c.programme, crit: c.criterion, items: [c]});
-  }
+  const groups = pickGroups();
   for (const g of groups){
     const p = progByName(g.prog), hint = p ? suggestedLevel(p, g.items) : "";
     list.append(h("div", {class: "fb-head"},
-      h("b", null, (progs.size > 1 ? g.prog + " · " : "") + critTitle(g.crit)),
+      h("b", null, groupTitle(g, groups)),
       h("span", {class: "muted"}, g.items.map(c => c.level).join(", ")),
       hint ? h("span", {class: "fb-mark", title: "A best-fit hint from the average of the strand levels you picked. You decide the mark."}, "about " + hint) : null));
     for (const c of g.items){
@@ -866,6 +886,9 @@ function renderTray(){
       h("span", {class: "c"}, n ? plural(n, "comment") + (fbOpen ? " · tap to fold" : " · " + chosen.map(c => FB.rowLabel(c.criterion, c.strand)).join(" ")) : "Tap a level to add its comment"),
       hints.length ? h("span", {class: "fb-mark", title: "A best-fit hint from the average of the strand levels you picked. You decide the mark."}, hints.join(" · ")) : null),
     fbOpen ? list : null,
+    fbOpen ? h("label", {class: "autoclear crit-lines", title: "Copy and Insert put the criterion's name above its comments"},
+      h("input", {type: "checkbox", role: "switch", checked: !!prefs.critLines, onchange: e => setPref("critLines", e.target.checked)}),
+      h("span", null, "Start Each Criterion With a Heading")) : null,
     h("div", {class: "t-btns"},
       h("button", {class: "btn clear", disabled: !n, title: "Turn off every selected comment", onclick: clearRubric}, "✕ Clear"),
       h("label", {class: "autoclear", title: "After Copy or Insert, turn off every selected comment so the next student starts fresh"},
@@ -983,6 +1006,7 @@ function renderSetup(){
       h("div", {class: "yr", role: "group", "aria-label": "Text Size"}, TEXT_SIZES.map(([k, label]) =>
         h("button", {class: prefs.textSize === k ? "on" : "", "aria-pressed": String(prefs.textSize === k),
           onclick: async () => { prefs = Object.assign({}, prefs, {textSize: k}); applyTextSize(); await chrome.storage.local.set({prefs}); renderSetup(); }}, label)))),
+    tg("critLines", "Start each criterion with a heading when you Copy or Insert a rubric"),
     tg("addSpace", "Add a space after each inserted comment"),
     tg("critHeadings", "Show criterion headings in Comments"),
     tg("gridInComments", "Also show rubric grid comments in Comments"),
@@ -1474,7 +1498,7 @@ async function loadBuiltInNames(){
   builtInNames = new Set(b && Array.isArray(b.programmes) ? b.programmes.map(x => x.name) : []);
 }
 function isMVPRubric(p){
-  if (p.task) return !!(p.task.id && Array.isArray(window.TASK_RUBRICS) && window.TASK_RUBRICS.some(t => t.id === p.task.id));
+  if (p.task) return RT.isMVPTask(p);
   return builtInNames.has(p.name);
 }
 // Built-in task rubrics (task-rubrics.js) are added once to a bank; after that they're the teacher's to change.

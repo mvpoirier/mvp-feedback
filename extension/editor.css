@@ -8,6 +8,7 @@ body.ed{height:auto;min-height:calc(100vh / var(--z, 1));overflow:auto;flex-dire
 .side .cls .icon{opacity:0}
 .side .cls:hover .icon,.side .cls .icon:focus-visible{opacity:1}
 .side .it{display:block;width:100%;text-align:left;border:0;background:none;padding:5px 8px 5px 24px;border-radius:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .kind{margin:4px 0 1px 24px;font-size:11px;color:var(--muted)}
 .side .it.lib{padding-left:8px}
 .side .it:hover{background:var(--chip)}
 .side .it.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -24,6 +25,8 @@ body.ed{height:auto;min-height:calc(100vh / var(--z, 1));overflow:auto;flex-dire
 .ctabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .ctab{border:1px solid var(--line);border-radius:9px;padding:7px 13px;font-weight:600;background:var(--panel)}
 .ctab small{font-weight:400;color:var(--muted)}
+.ctab .gaps{color:var(--warn);font-weight:600}
+.ctab .gaps:hover{text-decoration:underline}
 .ctab.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .dash{border-style:dashed !important;border-color:var(--accent) !important;color:var(--accent)}
 .ctools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}

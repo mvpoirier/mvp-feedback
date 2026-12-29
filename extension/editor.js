@@ -80,6 +80,11 @@ function renderSide(){
     onclick: () => { sel = p.name; crit = null; location.hash = encodeURIComponent(p.name); render(); }},
     (lib ? "" : "📋 ") + p.name);
   const tasks = cls => bank.programmes.filter(p => p.task && RT.classOf(p) === cls);
+  // in a class with built-in rubrics: Mike Poirier's first, then the teacher's own
+  const sorted = list => {
+    const mvp = list.filter(RT.isMVPTask), own = list.filter(p => !RT.isMVPTask(p)), part = (label, ps) => ps.length ? [h("div", {class: "kind"}, label), ...ps.map(p => item(p))] : [];
+    return mvp.length ? [...part("MVP Rubrics", mvp), ...part("My Rubrics", own)] : own.map(p => item(p));
+  };
   const out = [h("div", {class: "title"}, h("img", {src: "icons/icon-32.png", alt: "", width: 22, height: 22}), "Rubric Editor"),
     h("h5", null, "IB Rubric Library")];
   for (const p of RT.library(bank)) out.push(item(p, true));
@@ -88,11 +93,11 @@ function renderSide(){
     out.push(h("div", {class: "cls"}, h("span", null, "🏫 " + c),
       h("button", {class: "icon", title: "Rename this class", "aria-label": "Rename " + c, onclick: () => renameClass(c)}, "✎"),
       h("button", {class: "icon", title: "Delete this class", "aria-label": "Delete " + c, onclick: () => deleteClass(c)}, "✕")));
-    for (const p of tasks(c)) out.push(item(p));
+    out.push(...sorted(tasks(c)));
     out.push(h("button", {class: "add", onclick: () => newTask({cls: c})}, "New Task Rubric"));
   }
   const loose = tasks("");
-  if (loose.length){ out.push(h("div", {class: "cls"}, h("span", {class: "muted"}, "(No Class)"))); for (const p of loose) out.push(item(p)); }
+  if (loose.length){ out.push(h("div", {class: "cls"}, h("span", {class: "muted"}, "(No Class)"))); out.push(...sorted(loose)); }
   out.push(h("button", {class: "add top", onclick: newClass}, "+ New Class"));
   out.push(h("button", {class: "add top", onclick: () => pasteTable(null)}, "+ Paste a Table…"));
   out.push(h("button", {class: "add top", onclick: () => $("#file").click()}, "Import a Shared Rubric…"));
@@ -138,15 +143,7 @@ function render(){
     p.task ? h("button", {class: "btn", onclick: () => { RT.shareFile(bank, p); toast("Saved to your Downloads folder. A colleague adds it under Setup → Import File in MVP Feedback."); }}, "Share File") : null,
     p.task ? h("button", {class: "btn danger", onclick: () => deleteTask(p)}, "Delete") : null].filter(Boolean));
 
-  const tabs = h("div", {class: "ctabs"}, crits.map(cr => {
-    const lv = FB.levels(p, cr);
-    return h("button", {class: "ctab" + (cr === crit ? " on" : ""), title: cr, onclick: () => { crit = cr; render(); }},
-      FB.critShort(cr), h("small", null, " · " + (lv.length ? lv[0] + " to " + lv[lv.length - 1] : "no marks")));
-  }),
-    p.task ? h("button", {class: "btn small dash", onclick: () => addCriterion(p)}, "+ Add Criterion") : null,
-    p.task ? h("button", {class: "btn small", onclick: () => pasteTable(p)}, "Paste a Table…") : null);
-
-  const parts = [top, tabs];
+  const parts = [top, critTabs(p, crits, yr)];
   if (p.task && p.task.base) parts.push(h("div", {class: "muted note"}, `Based on ${p.task.base}${p.task.year ? " · " + p.task.year : ""}. Changes here only change this task.`));
   else if (!p.task) parts.push(h("div", {class: "muted note"}, `A general rubric${FB.years(p).length ? ", showing the " + yr + " comments (a comment for both years shows in each)" : ""}. Tasks copy their comments from here.`));
   if (crit){
@@ -154,6 +151,7 @@ function render(){
     parts.push(h("div", {class: "ctools"}, cname,
       h("button", {class: "btn small", onclick: () => editMarks(p, crit)}, "Marks: " + FB.levels(p, crit).join(", ")),
       h("button", {class: "btn small", onclick: () => addStrand(p, crit)}, "+ Add Strand"),
+      h("button", {class: "btn small gap-btn", hidden: !emptyCells(p, crit, yr), onclick: firstEmpty}, "Go to First Empty Cell"),
       p.task && p.criteria.length > 1 ? h("button", {class: "btn small danger", onclick: () => removeCriterion(p, crit)}, "Remove " + FB.critShort(crit)) : null));
     parts.push(grid(p, crit, yr));
     parts.push(h("div", {class: "muted note"}, "Click any cell to write or change its comment. Empty a cell to remove its comment."));
@@ -162,6 +160,29 @@ function render(){
   }
   main.replaceChildren(...parts);
   growAll();
+}
+
+/* ---------- empty cells ---------- */
+function emptyCells(p, cr, yr){
+  const full = new Set(bank.comments.filter(c => c.programme === p.name && c.criterion === cr && c.replace.trim() && FB.yearOK(c, yr)).map(c => c.strand + "\u0000" + c.level));
+  return FB.strands(p, cr).reduce((n, s) => n + FB.levels(p, cr).filter(l => !full.has(s + "\u0000" + l)).length, 0);
+}
+function critTabs(p, crits, yr){
+  return h("div", {class: "ctabs"}, crits.map(cr => {
+    const lv = FB.levels(p, cr), n = emptyCells(p, cr, yr);
+    return h("button", {class: "ctab" + (cr === crit ? " on" : ""), title: cr, onclick: e => { const jump = !!e.target.closest(".gaps"); crit = cr; render(); if (jump) firstEmpty(); }},
+      FB.critShort(cr), h("small", null, " · " + (lv.length ? lv[0] + " to " + lv[lv.length - 1] : "no marks")),
+      n ? h("small", {class: "gaps", title: "Go to the first empty cell"}, ` · ${n} empty`) : null);
+  }),
+    p.task ? h("button", {class: "btn small dash", onclick: () => addCriterion(p)}, "+ Add Criterion") : null,
+    p.task ? h("button", {class: "btn small", onclick: () => pasteTable(p)}, "Paste a Table…") : null);
+}
+function firstEmpty(){ const t = $(".grid textarea.empty"); if (t){ t.scrollIntoView({block: "center", inline: "center"}); t.focus({preventScroll: true}); } }
+// A cell was filled or emptied: only the counts change, so the cell being typed in keeps the cursor.
+function countCells(){
+  const p = prog(), tabs = $(".ctabs"); if (!p || !tabs) return;
+  tabs.replaceWith(critTabs(p, p.criteria.filter(cr => FB.strands(p, cr).length || FB.levels(p, cr).length), yearOf(p)));
+  const b = $(".gap-btn"); if (b) b.hidden = !emptyCells(p, crit, yearOf(p));
 }
 
 function grid(p, cr, yr){
@@ -208,27 +229,28 @@ function commentBox(p, c){
     if (!t.value.trim()){
       bank.comments = bank.comments.filter(x => x !== c); save(true); toast("Comment removed.", undoAction);
       // only this box changes, once the click has landed, so the next cell keeps the cursor
-      setTimeout(() => { if (t.isConnected) t.parentNode.children.length > 1 ? t.remove() : t.replaceWith(newBox(p, c.criterion, c.strand, c.level, yearOf(p))); });
+      setTimeout(() => { if (t.isConnected) t.parentNode.children.length > 1 ? t.remove() : t.replaceWith(newBox(p, c.criterion, c.strand, c.level, yearOf(p))); countCells(); });
     }
     if (pendingReload) setTimeout(refresh);   // once the click has landed: going straight to another cell keeps it
   });
   return t;
 }
 function newBox(p, cr, s, l, yr){
-  let c = null;
+  let c = null, isNew = false;
   const t = h("textarea", {class: "empty", placeholder: "Empty: click to write", "aria-label": `${FB.rowLabel(cr, s)} ${l}`});
   t.addEventListener("input", () => {
     if (!c){
       snap();
       c = {id: RT.uid(), triggers: [], replace: "", label: "", programme: p.name, criterion: cr, heading: "", tags: [], strand: s, level: l};
       if (!p.task && FB.years(p).length && yr) c.year = yr;
-      bank.comments.push(c); t.classList.remove("empty");
+      bank.comments.push(c); t.classList.remove("empty"); isNew = true;
     }
     if (!bank.comments.includes(c)) bank.comments.push(c);
     c.replace = t.value; grow(t); save();
+    if (isNew){ isNew = false; countCells(); }
   });
   t.addEventListener("blur", () => {
-    if (c && !t.value.trim()){ bank.comments = bank.comments.filter(x => x !== c); c = null; save(true); }
+    if (c && !t.value.trim()){ bank.comments = bank.comments.filter(x => x !== c); c = null; t.classList.add("empty"); save(true); setTimeout(countCells); }
     if (pendingReload) setTimeout(refresh);   // once the click has landed: going straight to another cell keeps it
   });
   return t;

@@ -1,5 +1,5 @@
 # Idea: Criterion Headings in the Feedback Text
-Status: Checked
+Status: Built (1.6.0)
 From: Claude · Date: 2026-12-28
 Area: Rubrics
 
@@ -24,4 +24,4 @@ Several criteria in one Google Doc comment become easier to read, with nothing c
 Fits the rules. Small: `rubricText` in `sidepanel.js`; the wording helper `FB.levelLine` already exists. Low risk while it is off by default. Suggestion: Accept.
 
 ## Decision
-(waiting for Mike)
+Mike chose "All four" (29 Dec 2026). Built in 1.6.0.

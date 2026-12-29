@@ -7,6 +7,14 @@ From 1.0.3 on, each version also has a [GitHub Release](https://github.com/mvpoi
      with "- " lines, run sh tools/zip-extension.sh and merge to main. The release is made for you.
      The Setup tab's What's New shows the "- " lines of the installed version. -->
 
+## 1.6.0 (2026-12-29)
+
+- New: Start Each Criterion With a Heading. Open the Feedback list in Rubrics (or go to Setup) and turn it on, and Copy and Insert put a line such as “Criterion B (Inquiring and designing)” above each criterion's comments. It starts off.
+- Search now finds a comment by its shortcut, such as \m5aiii12, with or without the backslash.
+- Search now covers MYP 3 and MYP 5 together. The year you have on comes first, and each result shows its year.
+- The Rubric Editor puts built-in rubrics under MVP Rubrics and your own under My Rubrics, like the task menu in the side panel.
+- The Rubric Editor shows how many cells are empty in each criterion. Click the count, or Go to First Empty Cell, to fill the first one.
+
 ## 1.5.3 (2026-12-29)
 
 - Fixed: putting a backup on a new computer lost the order of your favourites. They now come back in the order you had them.

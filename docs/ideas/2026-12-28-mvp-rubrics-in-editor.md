@@ -1,5 +1,5 @@
 # Idea: MVP Rubrics Group in the Rubric Editor
-Status: Checked
+Status: Built (1.6.0)
 From: Claude · Date: 2026-12-28
 Area: Rubrics
 
@@ -16,4 +16,4 @@ It is clear which rubrics are your own before you edit or delete one. It finishe
 Fits the rules. Small: `renderSide` in `editor.js`, with `isMVPRubric` moved to `rubric-tools.js`. Suggestion: Accept.
 
 ## Decision
-(waiting for Mike)
+Mike chose "All four" (29 Dec 2026). Built in 1.6.0.

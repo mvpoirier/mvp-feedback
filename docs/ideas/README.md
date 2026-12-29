@@ -46,8 +46,8 @@ Evidence or reasoning.
 
 | Idea | Area | From · Date | Status |
 |---|---|---|---|
-| [Criterion Headings in the Feedback Text](2026-12-28-criterion-headings.md) | Rubrics | Claude · 2026-12-28 | Checked |
-| [Search by Shortcut and Across Years](2026-12-28-search-shortcuts-and-years.md) | Comments | Claude · 2026-12-28 | Checked |
-| [MVP Rubrics Group in the Rubric Editor](2026-12-28-mvp-rubrics-in-editor.md) | Rubrics | Claude · 2026-12-28 | Checked |
-| [Show Empty Cells in a Rubric](2026-12-28-gaps-in-a-rubric.md) | Rubrics | Claude · 2026-12-28 | Checked |
+| [Criterion Headings in the Feedback Text](2026-12-28-criterion-headings.md) | Rubrics | Claude · 2026-12-28 | Built (1.6.0) |
+| [Search by Shortcut and Across Years](2026-12-28-search-shortcuts-and-years.md) | Comments | Claude · 2026-12-28 | Built (1.6.0) |
+| [MVP Rubrics Group in the Rubric Editor](2026-12-28-mvp-rubrics-in-editor.md) | Rubrics | Claude · 2026-12-28 | Built (1.6.0) |
+| [Show Empty Cells in a Rubric](2026-12-28-gaps-in-a-rubric.md) | Rubrics | Claude · 2026-12-28 | Built (1.6.0) |
 

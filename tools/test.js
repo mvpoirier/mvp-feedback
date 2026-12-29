@@ -177,6 +177,41 @@ const groups = {
     fs.rmSync(dir, { recursive: true, force: true });
   },
 
+  // 1.6.0: criterion headings, wider search, the MVP Rubrics group and empty cells
+  async features({ panel, editor, ok }) {
+    const p = await panel(), L = 'Y9 U2 Lab Design';
+    await p.evaluate(n => { showTab('rubrics'); const g = progByName(n); rub.prog = n; for (const [i, s] of [[0, 'i'], [0, 'ii'], [1, 'i']]) picks.set(pickKey(n, g.criteria[i], s), bank.comments.find(c => FB.inCell(c, g, g.criteria[i], s, '5')).id); render(); }, L);
+    const text = () => p.evaluate(() => rubricText()), plain = await text();
+    ok('the feedback text has no headings to start with', !/Criterion/.test(plain) && plain.split('\n\n').length === 3);
+    await p.click('.fb-bar'); await p.click('.crit-lines'); const t = await text();
+    ok('the switch adds a heading above each criterion', /^Criterion B \(Inquiring and designing\)\n\S/.test(t) && /\n\nCriterion C \(Processing and evaluating\)\n\S/.test(t) && t.match(/Criterion /g).length === 2, t.slice(0, 80));
+    await p.reload(); await p.waitForTimeout(500);
+    ok('and stays on', await p.evaluate(() => prefs.critLines) && await text() === t);
+    ok('with two rubrics the heading names the rubric', await p.evaluate(() => { const g = progByName('DP Internal Assessment'), c = bank.comments.find(c => FB.isGridComment(c, g)); picks.set(pickKey(g.name, c.criterion, c.strand), c.id); return rubricText().includes('DP Internal Assessment · ' + c.criterion + '\n'); }));
+
+    await p.click('#tabComments');
+    const find = async word => { await p.fill('#q', word); return p.evaluate(() => [...document.querySelectorAll('#list .card')].map(x => (x.querySelector('.chip') || {}).textContent)); };
+    ok('search finds a shortcut', (await find('\\m5aiii12')).join() === 'Aiii · 1–2 · MYP 5');
+    ok('without its backslash too', (await find('m5aiii')).length === 4);
+    ok('and one from the other year, with its label', (await find('\\m3aiii12')).join() === 'Aiii · 1–2 · MYP 3');
+    const both = await find('aiii 1–2');
+    ok('the year that is switched on comes first', both[0].endsWith('MYP 5') && both.some(x => x.endsWith('MYP 3')), both);
+    ok('ordinary words don\'t match shortcuts', await p.evaluate(() => { q = 'cite'; const c = bank.comments.find(c => c.triggers.includes('\\apa')); const hit = isShortcut(c, 'ap'); q = ''; return !hit; }));
+
+    const e = await editor(L), kinds = () => e.evaluate(() => [...document.querySelectorAll('.side .kind')].map(x => x.textContent).join());
+    ok('the editor heads built-in rubrics', await kinds() === 'MVP Rubrics,MVP Rubrics');
+    await e.evaluate(n => { duplicate(bank.programmes.find(x => x.name === n)); }, L); await e.fill('.rt-dlg input[type=text]', 'My Copy'); await e.click('.rt-dlg button[type=submit]'); await e.waitForTimeout(200);
+    ok('and your own copy goes under My Rubrics', (await kinds()).startsWith('MVP Rubrics,My Rubrics'));
+    const gaps = () => e.evaluate(() => (document.querySelector('.ctab.on .gaps') || {}).textContent || '');
+    ok('a full rubric shows no empty cells', await gaps() === '' && !await e.locator('.gap-btn').isVisible());
+    const cell = e.locator('.grid textarea');
+    await cell.nth(9).click(); await e.keyboard.press('Control+a'); await e.keyboard.press('Delete'); await cell.nth(0).click(); await e.waitForTimeout(150);
+    ok('emptying a cell counts it', await gaps() === ' · 1 empty');
+    await e.click('.ctab.on .gaps'); ok('clicking the count goes to it', await e.evaluate(() => [...document.querySelectorAll('.grid textarea')].indexOf(document.activeElement)) === 9);
+    await e.keyboard.type('Back'); await e.waitForTimeout(100);
+    ok('writing in it clears the count and keeps the cursor', await gaps() === '' && await e.evaluate(() => document.activeElement.value) === 'Back');
+  },
+
   // The edit boxes
   async dialogs({ panel, editor, ok }) {
     const p = await panel(), menu = i => p.locator('#dlgForm select').nth(i);
