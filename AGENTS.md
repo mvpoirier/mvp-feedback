@@ -37,6 +37,8 @@ The **prompt decides the role, not the model**.
 
 No build step. `node tools/test.js` runs the browser checks on the real extension (about 15 seconds; needs Playwright). Add a check there when you fix a bug. For anything it does not cover, load `extension/` in Chrome (`chrome://extensions`, Developer mode, Load unpacked), then try Comments, Rubrics and Setup, including import, export and Insert in a Google Doc comment. Check the side panel's console for errors.
 
+**Prove every bug fix.** Add a test for the bug. Run it without the fix and see it fail because of that bug, not because of a crash or a typo. Then run it with the fix and see it pass. With several fixes, take them out one at a time. Record both results under **Fix Proof** in the pull request. If a test can't show the bug, write why, and how you saw the bug before the fix and saw it gone after.
+
 ## Branches and Files
 
 - Reviewers: `review/NN-<topic>`, and write only in `docs/review/` and `docs/ideas/`.
